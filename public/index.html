@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/appearance.js"></script></head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="documents" viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v11m7-9h5m-5 4h5m-5 4h3"/></symbol>
@@ -25,16 +25,34 @@
   <div class="side-bottom">
     <button class="settings" id="library-open"><svg><use href="#documents"/></svg> Documents</button>
     <button class="settings" id="workspace-open"><svg><use href="#target"/></svg> Workspace</button>
-    <button class="settings" id="studio-open"><svg><use href="#code"/></svg> Code studio</button><button class="settings" id="settings"><svg><use href="#gear"/></svg> Settings</button><button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
+    <button class="settings" id="studio-open"><svg><use href="#code"/></svg> Code studio</button><button class="settings" id="settings"><svg><use href="#gear"/></svg> Settings</button>
+    <div class="appearance" role="group" aria-label="Appearance">
+      <button type="button" class="swatch" data-theme="cobalt" aria-label="Cobalt theme" aria-pressed="true" title="Cobalt"></button>
+      <button type="button" class="swatch" data-theme="amber" aria-label="Amber theme" aria-pressed="false" title="Amber"></button>
+      <button type="button" class="swatch" data-theme="silver" aria-label="Silver theme" aria-pressed="false" title="Silver"></button>
+    </div>
+    <button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
 </aside>
 <main>
   <header><div><button id="reopen" class="icon" aria-label="Toggle sidebar"><svg><use href="#panel"/></svg></button><button id="mini-orb" class="mini-orb" aria-label="Toggle voice conversation"><span></span></button><strong id="orb-status" role="status" hidden></strong></div><div class="header-actions"><button id="activity-toggle" class="status" aria-expanded="true" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
-  <section id="welcome"><div class="orb-stage"><span class="orbit"></span><span class="orbit outer"></span><button id="orb" aria-label="Start voice conversation" aria-pressed="false"><canvas id="sphere" width="360" height="360"></canvas></button></div>
-    <h1>What’s the mission<span>?</span></h1><p>Ask a question or give Zoro a task to run.</p>
-    <div class="cards">
-      <button data-mode="Agent" data-prompt="Brief me for tomorrow"><span class="tile"><svg><use href="#spark"/></svg></span><strong>Tomorrow’s briefing</strong><small>Review your calendar and notes</small><b aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg></b></button>
-      <button data-mode="Code" data-prompt="Help me write or debug some code. "><span class="tile"><svg><use href="#code"/></svg></span><strong>Code</strong><small>Write, debug, and explain code</small><b aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg></b></button>
-      <button data-open="workspace"><span class="tile"><svg><use href="#target"/></svg></span><strong>Schedule a task</strong><small>Set reminders or daily briefings</small><b aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg></b></button>
+  <section id="welcome">
+    <div class="welcome-panel">
+      <div class="orb-stage"><span class="orbit"></span><span class="orbit outer"></span><button id="orb" aria-label="Start voice conversation" aria-pressed="false"><canvas id="sphere" width="360" height="360"></canvas></button></div>
+      <h1>What’s the mission<span>?</span></h1>
+      <div class="launcher" aria-label="Quick actions">
+        <div class="cards">
+          <button type="button" class="launcher-card card-library" data-open="documents"><span class="launcher-art"><svg><use href="#documents"/></svg></span><span class="launcher-caption"><strong>Documents</strong><small>Search your files</small></span></button>
+          <button type="button" class="launcher-card card-code" data-mode="Code" data-prompt="Help me write or debug some code. "><span class="launcher-art"><svg><use href="#code"/></svg></span><span class="launcher-caption"><strong>Code</strong><small>Write and debug</small></span></button>
+          <button type="button" class="launcher-card card-brief" data-mode="Agent" data-prompt="Brief me for tomorrow"><span class="launcher-art"><svg><use href="#spark"/></svg></span><span class="launcher-caption"><strong>Tomorrow’s briefing</strong><small>Calendar and notes</small></span></button>
+          <button type="button" class="launcher-card card-task" data-open="workspace"><span class="launcher-art"><svg><use href="#target"/></svg></span><span class="launcher-caption"><strong>Schedule a task</strong><small>Reminders and routines</small></span></button>
+          <button type="button" class="launcher-card card-studio" data-open="studio"><span class="launcher-art"><svg><use href="#panel"/></svg></span><span class="launcher-caption"><strong>Code Studio</strong><small>Edit and run JavaScript</small></span></button>
+        </div>
+        <div class="launcher-controls" role="group" aria-label="Browse quick actions">
+          <button type="button" id="launcher-previous" class="icon" aria-label="Previous quick action"><svg><use href="#chev"/></svg></button>
+          <span id="launcher-current" aria-live="polite">Tomorrow’s briefing</span>
+          <button type="button" id="launcher-next" class="icon" aria-label="Next quick action"><svg><use href="#chev"/></svg></button>
+        </div>
+      </div>
     </div>
   </section>
   <div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div>
