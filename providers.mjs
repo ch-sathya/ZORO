@@ -61,7 +61,7 @@ export async function upstream(provider, endpoint, body, cancellation) {
       'Could not reach ' + provider.name + '. Check that the model server is running where Zoro can reach it.');
   });
 
-  if (response.ok) return response.json();
+  if (response.ok) return body?.stream ? response : response.json();
   if ([400, 413, 422].includes(response.status)) {
     const detail = await response.json().catch(() => null);
     const failure = detail?.error ?? detail;

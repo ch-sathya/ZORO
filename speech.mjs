@@ -13,11 +13,14 @@ const piperModel = process.env.ZORO_PIPER_MODEL ? resolve(process.env.ZORO_PIPER
 const piperScript = fileURLToPath(new URL('./scripts/piper_voice.py', import.meta.url));
 const piperPython = process.env.ZORO_PIPER_PYTHON || 'python3';
 const piperCommand = piperPython.includes('/') ? resolve(piperPython) : piperPython;
+const voiceUrl = process.env.ZORO_VOICE_URL;
 const flite = process.env.ZORO_FLITE === '1';
 const speechEngines = Object.freeze({
-  transcribe: Boolean(binary && model),
-  synthesize: Boolean(piperModel || flite),
-  voice: piperModel ? (process.env.ZORO_PIPER_VOICE || 'Piper') : flite ? 'Flite' : null,
+  transcribe: Boolean(voiceUrl || binary && model),
+  synthesize: Boolean(voiceUrl || piperModel || flite),
+  kokoro: Boolean(voiceUrl),
+  piper: Boolean(piperModel),
+  voice: voiceUrl ? 'Kokoro' : piperModel ? (process.env.ZORO_PIPER_VOICE || 'Piper') : flite ? 'Flite' : null,
 });
 const formats = {
   'audio/webm': 'matroska', 'video/webm': 'matroska', 'audio/ogg': 'ogg',
@@ -52,7 +55,7 @@ export async function transcribe(request, signal) {
     chunks.push(chunk);
   }
   if (!size) throw new Error('No audio was received.');
-  await Promise.all([access(binary), access(model)]);
+  if (!voiceUrl) await Promise.all([access(binary), access(model)]);
   return withSpeechFiles(async directory => {
     await writeFile(join(directory, 'input'), Buffer.concat(chunks), { mode: 0o600 });
     try {
@@ -63,6 +66,13 @@ export async function transcribe(request, signal) {
       throw new Error('Could not read the recording. Record again and check your microphone.');
     }
     try {
+      if (voiceUrl) {
+        const audio = await readFile(join(directory,'input.wav'));
+        const reply = await voiceRequest('/stt', audio, 'audio/wav', signal);
+        const result = await reply.json();
+        if (!result.text) throw new Error('No speech');
+        return result.text.slice(0,8000);
+      }
       await exec(binary, ['-m', model, '-f', 'input.wav', '-t', '3', '-l', process.env.ZORO_SPEECH_LANGUAGE || 'en',
         '-otxt', '-of', 'transcript', '-nt', '-ng'], { cwd: directory, timeout: 55_000, signal });
       const text = (await readFile(join(directory, 'transcript.txt'), 'utf8')).trim();
@@ -74,15 +84,34 @@ export async function transcribe(request, signal) {
   });
 }
 
-export async function synthesize(text, signal) {
+function voiceRequest(path, body, contentType, signal) {
+  const timeout = AbortSignal.timeout(45000);
+  return fetch(new URL(path,voiceUrl),{method:'POST',headers:{'Content-Type':contentType},body,
+    signal:signal ? AbortSignal.any([signal,timeout]) : timeout,redirect:'error'}).then(response=>{
+    if(!response.ok) throw new Error('Voice service unavailable.');
+    return response;
+  });
+}
+export async function synthesize(text, signal, options = {}) {
   if (!speechEngines.synthesize) throw new Error('Server speech playback is unavailable.');
   if (typeof text !== 'string' || !text.trim()) throw new Error('Provide text to read aloud.');
+  if (voiceUrl && options.voice !== 'piper') {
+    try {
+      const voice = options.voice === 'am_michael' ? 'am_michael' : 'af_heart';
+      const speed = Math.max(.75, Math.min(1.3,Number(options.speed) || 1));
+      const result = await voiceRequest('/tts', JSON.stringify({text:text.slice(0,4500),voice,speed}), 'application/json', signal);
+      return Buffer.from(await result.arrayBuffer());
+    } catch (error) {
+      if (!piperModel && !flite || signal?.aborted) throw error;
+    }
+  }
+  if (!piperModel && !flite) throw new Error('Piper fallback is not configured.');
   return withSpeechFiles(async directory => {
     await writeFile(join(directory, 'reply.txt'), text.slice(0, 4500).replace(/\0/g, ''), { mode: 0o600 });
     try {
       if (piperModel) {
         await exec(piperCommand,
-          [piperScript, piperModel, 'reply.txt', 'reply.wav'],
+          [piperScript, piperModel, 'reply.txt', 'reply.wav', String(Math.max(.75,Math.min(1.3,Number(options.speed) || 1)))],
           { cwd: directory, timeout: 30_000, signal });
       } else {
         await exec(ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',

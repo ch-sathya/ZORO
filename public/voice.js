@@ -112,7 +112,7 @@ window.zoroVoice = (() => {
     playback = undefined;
   }
 
-  async function play(text, output, blocked) {
+  async function play(text, output, blocked, options = {}) {
     stopPlayback();
     const controller = new AbortController();
     let url;
@@ -126,33 +126,54 @@ window.zoroVoice = (() => {
     const state = { cancel: clear };
     playback = state;
     try {
-      const response = await fetch('/api/speech/synthesize', {
-        method: 'POST', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
-      });
-      if (!response.ok) throw new Error('Could not generate spoken audio.');
-      url = URL.createObjectURL(await response.blob());
-      if (controller.signal.aborted) {
-        URL.revokeObjectURL(url);
-        return;
+      const sentences = typeof text !== 'string' ? [] : typeof Intl.Segmenter === 'function'
+        ? [...new Intl.Segmenter('en',{granularity:'sentence'}).segment(text.slice(0,4500))].map(item=>item.segment.trim()).filter(Boolean)
+        : [text.slice(0,4500)];
+      const chunks = [];
+      for (const sentence of sentences) {
+        if (chunks.length > 1 && chunks.at(-1).length + sentence.length <= 440) chunks[chunks.length-1] += ' ' + sentence;
+        else chunks.push(sentence);
       }
-      output.src = url;
-      output.hidden = false;
-      await new Promise((resolve, reject) => {
-        const ended = () => { clean(); resolve(); };
-        const error = () => { clean(); reject(new Error('The browser could not play the audio.')); };
-        const clean = () => {
-          output.removeEventListener('ended', ended);
-          output.removeEventListener('error', error);
-          controller.signal.removeEventListener('abort', ended);
-        };
-        output.addEventListener('ended', ended);
-        output.addEventListener('error', error);
-        controller.signal.addEventListener('abort', ended, { once: true });
-        output.play().catch(() => {
-          if (!controller.signal.aborted) blocked();
+      async function synthesize(chunk) {
+        try {
+          const response = await fetch('/api/speech/synthesize', {
+            method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({text:chunk,voice:options.voice,speed:options.speed}),
+          });
+          if (!response.ok) throw new Error('Could not generate spoken audio.');
+          return { audio:await response.blob() };
+        } catch(error) { return { error }; }
+      }
+      const stream = typeof text === 'string' ? chunks[Symbol.iterator]() : text[Symbol.asyncIterator]();
+      async function fetchNext() {
+        const {value,done} = await stream.next();
+        return done || controller.signal.aborted ? null : synthesize(value);
+      }
+      let next = fetchNext();
+      for (;;) {
+        const result = await next;
+        if (!result || controller.signal.aborted) return;
+        if (result.error) throw result.error;
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(result.audio);
+        output.src = url;
+        output.hidden = false;
+        next = fetchNext();
+        await new Promise((resolve, reject) => {
+          const ended = () => { clean(); resolve(); };
+          const error = () => { clean(); reject(new Error('The browser could not play the audio.')); };
+          const clean = () => {
+            output.removeEventListener('ended', ended);
+            output.removeEventListener('error', error);
+            controller.signal.removeEventListener('abort', ended);
+          };
+          output.addEventListener('ended', ended);
+          output.addEventListener('error', error);
+          controller.signal.addEventListener('abort', ended, { once: true });
+          output.play().catch(() => { if (!controller.signal.aborted) blocked(); });
         });
-      });
+        if (controller.signal.aborted) return;
+      }
     } finally {
       if (playback === state) stopPlayback();
     }

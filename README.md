@@ -8,6 +8,9 @@ node server.mjs
 
 Open http://127.0.0.1:3000. Settings keeps separate model profiles per provider for the current tab.
 
+
+For private production hosting with PostgreSQL, Docker Compose, locally run speech and model services, see [Self-host Zoro](deploy/README.md).
+
 ## Appearance
 
 Zoro uses a pitch-black interface with transparent glass surfaces. Use the arrows below the launcher, or the left and right arrow keys when the launcher is focused, to browse quick actions.

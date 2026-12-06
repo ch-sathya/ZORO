@@ -1,0 +1,8 @@
+.git
+.gitignore
+.env*
+data
+node_modules
+models
+backups
+__pycache__

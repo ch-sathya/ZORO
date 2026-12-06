@@ -1,15 +1,9 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { database, pool, production } from './database.mjs';
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { compatibleChat, selectProvider, upstream } from './providers.mjs';
 
-const directory = process.env.ZORO_DATA_DIR || new URL('./data/', import.meta.url).pathname;
-mkdirSync(directory, { recursive: true, mode: 0o700 });
-const db = new DatabaseSync(join(directory, 'zoro.sqlite'));
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA busy_timeout = 5000;
+const db = database('zoro.sqlite');
+const schema = `
   CREATE TABLE IF NOT EXISTS tasks(
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, state TEXT NOT NULL, step INTEGER NOT NULL DEFAULT 0,
     goal TEXT NOT NULL, due INTEGER NOT NULL, created INTEGER NOT NULL,
@@ -27,7 +21,9 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS memory(
     id TEXT PRIMARY KEY, body TEXT NOT NULL, created INTEGER NOT NULL
   );
-`);
+`;
+await db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;'+schema,
+  schema.replaceAll('INTEGER', 'BIGINT'));
 
 const steps = {
   brief: ['Read calendar', 'Read notes and preferences', 'Build briefing', 'Save briefing'],
@@ -41,17 +37,6 @@ const formatTime = (date, zone) => new Intl.DateTimeFormat('en-GB', {
   timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 }).format(date);
 const now = () => Date.now();
-function transaction(callback) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = callback();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
 const insertTask = db.prepare(`
   INSERT OR IGNORE INTO tasks (id, kind, state, goal, due, created, input) VALUES (?, ?, 'queued', ?, ?, ?, ?)
 `);
@@ -82,11 +67,11 @@ function time(value) {
   return value;
 }
 const addNote = db.prepare('INSERT OR IGNORE INTO notes VALUES (?, ?, ?, ?)');
-function addTask(body) {
+async function addTask(body) {
   const { kind } = body;
   if (!Object.hasOwn(steps, kind)) throw new Error('Choose a supported workflow.');
   const id = body.id ? short(body.id, 'Request ID', 80) : randomUUID();
-  const previous = taskById.get(id);
+  const previous = await taskById.get(id);
   if (previous) return taskView(previous);
   const input = {};
   let due = now();
@@ -101,15 +86,15 @@ function addTask(body) {
       if (!Number.isSafeInteger(due) || due <= now()) throw new Error('Choose a future reminder time.');
     }
   }
-  insertTask.run(id, kind, goal, due, now(), JSON.stringify(input));
-  return taskView(taskById.get(id));
+  await insertTask.run(id, kind, goal, due, now(), JSON.stringify(input));
+  return taskView(await taskById.get(id));
 }
 
 const updateTask = db.prepare('UPDATE tasks SET step = ?, state = ?, context = ?, result = ? WHERE id = ?');
 const recentNotes = db.prepare(`SELECT title, body FROM notes WHERE NOT EXISTS
   (SELECT 1 FROM tasks WHERE tasks.id = notes.id AND tasks.kind = 'brief') ORDER BY created DESC LIMIT 8`);
 const preferences = db.prepare('SELECT body FROM memory ORDER BY created DESC LIMIT 8');
-export const savedPreferences = () => preferences.all().map(item => item.body);
+export const savedPreferences = async () => (await preferences.all()).map(item => item.body);
 const eventsOn = db.prepare('SELECT title, time FROM events WHERE day = ? ORDER BY time, title LIMIT 30');
 
 async function draftPlan(goal, memory, signal) {
@@ -131,10 +116,10 @@ async function tickTask(row, signal) {
   const context = JSON.parse(row.context);
   const title = row.goal.slice(0, 180);
   if (row.kind === 'brief') {
-    if (row.step === 0) context.events = eventsOn.all(input.day);
+    if (row.step === 0) context.events = await eventsOn.all(input.day);
     if (row.step === 1) {
-      context.notes = recentNotes.all().map(note => ({ ...note, body: note.body.slice(0, 220) }));
-      context.memory = savedPreferences();
+      context.notes = (await recentNotes.all()).map(note => ({ ...note, body: note.body.slice(0, 220) }));
+      context.memory = await savedPreferences();
     }
     if (row.step === 2) {
       const events = context.events.map(event => '• ' + (event.time || 'All day') + ' — ' + event.title);
@@ -143,83 +128,103 @@ async function tickTask(row, signal) {
         ...(context.memory.length ? ['', 'Preferences', ...context.memory.map(item => '• ' + item)] : [])].join('\n');
     }
   }
-  if (row.kind === 'plan' && row.step === 0) context.memory = savedPreferences();
+  if (row.kind === 'plan' && row.step === 0) context.memory = await savedPreferences();
   if (row.kind === 'plan' && row.step === 1) context.text = await draftPlan(row.goal, context.memory, signal);
   if (row.kind === 'reminder') context.text = 'Reminder: ' + row.goal;
   const next = row.step + 1;
   const done = next === steps[row.kind].length;
-  transaction(() => {
-    const current = taskById.get(row.id);
+  await db.transaction(async () => {
+    const current = production ? await db.prepare('SELECT * FROM tasks WHERE id = ? FOR UPDATE').get(row.id) : await taskById.get(row.id);
     if (current.state !== 'running' || current.step !== row.step) return;
-    if (done && row.kind !== 'reminder') addNote.run(row.id, title, context.text, now());
-    updateTask.run(next, done ? 'completed' : 'running', JSON.stringify(context), done ? context.text : null, row.id);
+    if (done && row.kind !== 'reminder') await addNote.run(row.id, title, context.text, now());
+    await updateTask.run(next, done ? 'completed' : 'running', JSON.stringify(context), done ? context.text : null, row.id);
   });
 }
 
 const inFlight = new Map();
-function scheduleRoutines(timestamp) {
-  for (const routine of db.prepare('SELECT * FROM routines').all()) {
+async function scheduleRoutines(timestamp) {
+  for (const routine of await db.prepare('SELECT * FROM routines').all()) {
     const date = new Date(timestamp);
     const occurrence = formatDay(date, routine.zone);
     if (routine.last_day === occurrence || formatTime(date, routine.zone) < routine.time) continue;
-    transaction(() => {
-      insertTask.run(routine.id + ':' + occurrence, 'brief', 'Daily briefing · ' + occurrence,
+    await db.transaction(async () => {
+      await insertTask.run(routine.id + ':' + occurrence, 'brief', 'Daily briefing · ' + occurrence,
         timestamp, timestamp, JSON.stringify({ day: occurrence }));
-      db.prepare('UPDATE routines SET last_day = ? WHERE id = ?').run(occurrence, routine.id);
+      await db.prepare('UPDATE routines SET last_day = ? WHERE id = ?').run(occurrence, routine.id);
     });
   }
 }
-function pump() {
+async function pump() {
   const timestamp = now();
-  scheduleRoutines(timestamp);
-  const rows = db.prepare(`SELECT * FROM tasks
+  await scheduleRoutines(timestamp);
+  const rows = await db.prepare(`SELECT * FROM tasks
     WHERE state IN ('running', 'queued') AND due <= ?
     ORDER BY CASE WHEN kind = 'reminder' THEN 0 ELSE 1 END, due, created LIMIT 25`).all(timestamp);
   for (const row of rows) {
     if (inFlight.has(row.id) || (row.kind === 'plan' && row.step === 1 && inFlight.size)) continue;
     if (row.state === 'queued') {
-      db.prepare("UPDATE tasks SET state = 'running' WHERE id = ?").run(row.id);
+      await db.prepare("UPDATE tasks SET state = 'running' WHERE id = ? AND state = 'queued'").run(row.id);
       continue;
     }
     const controller = new AbortController();
     inFlight.set(row.id, controller);
-    tickTask(row, controller.signal).catch(error => {
-      db.prepare("UPDATE tasks SET state = 'failed', result = ? WHERE id = ? AND state = 'running'").run(error.message, row.id);
+    tickTask(row, controller.signal).catch(async error => {
+      await db.prepare("UPDATE tasks SET state = 'failed', result = ? WHERE id = ? AND state = 'running'").run(error.message, row.id);
+    }).catch(() => {
+      console.error('Could not record the workspace task failure.');
     }).finally(() => { inFlight.delete(row.id); });
   }
 }
-setInterval(() => {
-  try { pump(); } catch (error) { console.error('Workspace runner:', error.message); }
-}, 650).unref();
+export async function startWorker() {
+  let lease;
+  if (pool) {
+    lease = await pool.connect();
+    if (!(await lease.query('SELECT pg_try_advisory_lock(82779311) AS acquired')).rows[0].acquired) {
+      lease.release();
+      throw new Error('Another Zoro worker already holds the lease.');
+    }
+    lease.on('error', () => process.exit(1));
+  }
+  let polling = false;
+  const timer = setInterval(async () => {
+    if (polling) return;
+    polling = true;
+    try { await pump(); }
+    catch { console.error('Workspace runner cycle failed.'); }
+    finally { polling = false; }
+  }, 650);
+  if (!pool) timer.unref();
+}
+if (!production) await startWorker();
 
-export function snapshot() {
+export async function snapshot() {
   return {
-    tasks: db.prepare('SELECT * FROM tasks ORDER BY created DESC LIMIT 100').all().map(taskView),
-    notes: db.prepare('SELECT * FROM notes ORDER BY created DESC LIMIT 100').all(),
-    events: db.prepare('SELECT * FROM events ORDER BY day, time LIMIT 150').all(),
-    memory: db.prepare('SELECT * FROM memory ORDER BY created DESC LIMIT 50').all(),
-    routines: db.prepare('SELECT * FROM routines').all(),
+    tasks: (await db.prepare('SELECT * FROM tasks ORDER BY created DESC LIMIT 100').all()).map(taskView),
+    notes: await db.prepare('SELECT * FROM notes ORDER BY created DESC LIMIT 100').all(),
+    events: await db.prepare('SELECT * FROM events ORDER BY day, time LIMIT 150').all(),
+    memory: await db.prepare('SELECT * FROM memory ORDER BY created DESC LIMIT 50').all(),
+    routines: await db.prepare('SELECT * FROM routines').all(),
   };
 }
 
-export function mutate(body) {
+export async function mutate(body) {
   if (!body || typeof body !== 'object') throw new Error('Provide a workspace action.');
   switch (body.action) {
     case 'run':
       return addTask(body);
     case 'note': {
       const bodyText = short(body.body, 'Note', 20_000);
-      addNote.run(body.id ? short(body.id, 'Note ID', 80) : randomUUID(), short(body.title, 'Title'), bodyText, now());
+      await addNote.run(body.id ? short(body.id, 'Note ID', 80) : randomUUID(), short(body.title, 'Title'), bodyText, now());
       break;
     }
     case 'edit-note': {
-      const result = db.prepare('UPDATE notes SET title = ?, body = ? WHERE id = ?')
+      const result = await db.prepare('UPDATE notes SET title = ?, body = ? WHERE id = ?')
         .run(short(body.title, 'Title'), short(body.body, 'Note', 20_000), short(body.id, 'Note ID', 80));
       if (!result.changes) throw new Error('Note not found.');
       break;
     }
     case 'edit-memory': {
-      const result = db.prepare('UPDATE memory SET body = ? WHERE id = ?')
+      const result = await db.prepare('UPDATE memory SET body = ? WHERE id = ?')
         .run(short(body.body, 'Preference', 1000), short(body.id, 'Preference ID', 80));
       if (!result.changes) throw new Error('Preference not found.');
       break;
@@ -229,37 +234,38 @@ export function mutate(body) {
       const date = day(body.day);
       const at = body.time === '' ? '' : time(body.time);
       const id = short(body.id, 'Event ID', 512);
+      if (id.startsWith('feed:')) throw new Error('Imported feed events are read-only.');
       const nextId = JSON.stringify([title, date, at]);
-      if (id !== nextId && db.prepare('SELECT 1 FROM events WHERE id = ?').get(nextId)) throw new Error('This event already exists.');
-      const result = db.prepare('UPDATE events SET id = ?, title = ?, day = ?, time = ? WHERE id = ?')
+      if (id !== nextId && await db.prepare('SELECT 1 FROM events WHERE id = ?').get(nextId)) throw new Error('This event already exists.');
+      const result = await db.prepare('UPDATE events SET id = ?, title = ?, day = ?, time = ? WHERE id = ?')
         .run(nextId, title, date, at, id);
       if (!result.changes) throw new Error('Event not found.');
       break;
     }
     case 'edit-routine': {
       const id = short(body.id, 'Routine ID', 80);
-      const routine = db.prepare('SELECT zone, last_day FROM routines WHERE id = ?').get(id);
+      const routine = await db.prepare('SELECT zone, last_day FROM routines WHERE id = ?').get(id);
       if (!routine) throw new Error('Routine not found.');
       const at = time(body.time);
       const timestamp = new Date();
       const lastDay = formatTime(timestamp, routine.zone) >= at ? formatDay(timestamp, routine.zone) : routine.last_day;
-      db.prepare('UPDATE routines SET time = ?, last_day = ? WHERE id = ?').run(at, lastDay, id);
+      await db.prepare('UPDATE routines SET time = ?, last_day = ? WHERE id = ?').run(at, lastDay, id);
       break;
     }
     case 'remember':
-      db.prepare('INSERT INTO memory VALUES (?, ?, ?)').run(randomUUID(), short(body.body, 'Preference', 1000), now());
+      await db.prepare('INSERT INTO memory VALUES (?, ?, ?)').run(randomUUID(), short(body.body, 'Preference', 1000), now());
       break;
     case 'event':
     case 'import-events': {
       const entries = body.action === 'event' ? [body] : body.entries;
       if (!Array.isArray(entries) || !entries.length || entries.length > 500) throw new Error('Provide 1–500 calendar events.');
       const add = db.prepare('INSERT OR IGNORE INTO events VALUES (?, ?, ?, ?)');
-      transaction(() => {
+      await db.transaction(async () => {
         for (const item of entries) {
           const title = short(item.title, 'Title');
           const date = day(item.day);
           const at = item.time === '' ? '' : time(item.time);
-          add.run(JSON.stringify([title, date, at]), title, date, at);
+          await add.run(JSON.stringify([title, date, at]), title, date, at);
         }
       });
       break;
@@ -269,14 +275,14 @@ export function mutate(body) {
       const at = time(body.time);
       const timestamp = new Date();
       const lastDay = formatTime(timestamp, zone) >= at ? formatDay(timestamp, zone) : null;
-      db.prepare('INSERT INTO routines VALUES (?, ?, ?, ?)').run(randomUUID(), at, zone, lastDay);
+      await db.prepare('INSERT INTO routines VALUES (?, ?, ?, ?)').run(randomUUID(), at, zone, lastDay);
       break;
     }
     case 'remove-routine':
-      db.prepare('DELETE FROM routines WHERE id = ?').run(short(body.id, 'Routine ID', 80));
+      await db.prepare('DELETE FROM routines WHERE id = ?').run(short(body.id, 'Routine ID', 80));
       break;
     case 'forget':
-      db.prepare('DELETE FROM memory WHERE id = ?').run(short(body.id, 'Preference ID', 80));
+      await db.prepare('DELETE FROM memory WHERE id = ?').run(short(body.id, 'Preference ID', 80));
       break;
     case 'pause':
     case 'resume':
@@ -284,11 +290,13 @@ export function mutate(body) {
       const id = short(body.id, 'Task ID', 80);
       const valid = { pause: ['queued', 'running'], resume: ['paused', 'failed'], stop: ['queued', 'running', 'paused', 'failed'] };
       const state = { pause: 'paused', resume: 'queued', stop: 'stopped' };
-      const existing = taskById.get(id);
+      const existing = await taskById.get(id);
       if (!existing || !valid[body.action].includes(existing.state)) throw new Error('This task has already changed state.');
-      db.prepare('UPDATE tasks SET state = ?, result = NULL WHERE id = ?').run(state[body.action], id);
+      const changed = await db.prepare('UPDATE tasks SET state = ?, result = NULL WHERE id = ? AND state = ?')
+        .run(state[body.action], id, existing.state);
+      if (!changed.changes) throw new Error('This task has already changed state.');
       if (body.action !== 'resume') inFlight.get(id)?.abort();
-      return taskView(taskById.get(id));
+      return taskView(await taskById.get(id));
     }
     default:
       throw new Error('Unsupported workspace action.');
@@ -296,4 +304,4 @@ export function mutate(body) {
   return snapshot();
 }
 
-export const lookupTask = id => taskView(taskById.get(id));
+export const lookupTask = async id => taskView(await taskById.get(id));

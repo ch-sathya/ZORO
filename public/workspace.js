@@ -137,7 +137,7 @@ const workspaceUI = (() => {
     list('activity-feed', current.tasks, taskItem, 'Ask for a briefing or schedule a reminder to see its progress here.');
     list('calendar-items', current.events, event => {
       const item = element('div', event.day + ' · ' + (event.time || 'All day') + ' · ' + event.title + ' ');
-      item.append(button('Edit', () => openWorkspaceEditor('event', event)));
+      if (!event.id.startsWith('feed:')) item.append(button('Edit', () => openWorkspaceEditor('event', event)));
       return item;
     }, 'Your calendar is empty.');
     list('workspace-notes', current.notes, note => {
@@ -175,6 +175,10 @@ const workspaceUI = (() => {
           }); } catch { /* Activity still shows the scheduled result. */ }
         }
       }
+      const feed = select('calendar-sync');
+      feed.hidden = !server.integrations?.calendar;
+      feed.textContent = [snapshot.calendar?.synced ? 'Calendar synced ' + formatDue(snapshot.calendar.synced) : 'Waiting for calendar sync.',
+        snapshot.calendar?.error].filter(Boolean).join(' ');
       current = snapshot;
       hasSnapshot = true;
       if (signature !== lastSnapshot) {

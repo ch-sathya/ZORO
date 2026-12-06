@@ -1,0 +1,89 @@
+name: zoro
+x-zoro: &zoro
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+  image: zoro-local:1
+  environment:
+    ZORO_PRODUCTION: '1'
+    DATABASE_URL: postgres://zoro:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/zoro
+    ZORO_PASSWORD_HASH: ${ZORO_PASSWORD_HASH:?set owner hash}
+    ZORO_SESSION_SECRET: ${ZORO_SESSION_SECRET:?set session secret}
+    ZORO_ORIGIN: ${ZORO_ORIGIN:?set HTTPS origin}
+    ZORO_PROVIDER: ollama
+    OLLAMA_BASE_URL: http://ollama:11434/v1
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    ZORO_VOICE_URL: http://voice:8080
+    ZORO_PIPER_MODEL: /models/piper/en_US-joe-medium.onnx
+    SEARXNG_URL: ${SEARXNG_URL:-}
+    ZORO_CALENDAR_URL: ${ZORO_CALENDAR_URL:-}
+    TZ: ${TZ:-UTC}
+  volumes:
+    - uploads:/var/zoro/uploads
+    - ./models/piper:/models/piper:ro
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: zoro
+      POSTGRES_USER: zoro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U zoro -d zoro"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped
+  app:
+    <<: *zoro
+    ports:
+      - "127.0.0.1:${ZORO_LOCAL_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://localhost:3000/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  worker:
+    <<: *zoro
+    command: ["node","worker.mjs"]
+    depends_on:
+      app:
+        condition: service_healthy
+  ollama:
+    image: ollama/ollama:0.6.8
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+  voice:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.voice
+    volumes:
+      - voice-cache:/models
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 5m
+    restart: unless-stopped
+  search:
+    image: searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581
+    profiles: ["search"]
+    environment:
+      SEARXNG_SERVER__SECRET_KEY: ${SEARXNG_SECRET:-}
+    volumes:
+      - ./deploy/searxng.yml:/etc/searxng/settings.yml:ro
+    restart: unless-stopped
+volumes:
+  database:
+  uploads:
+  ollama:
+  voice-cache:

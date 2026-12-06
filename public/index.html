@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="documents" viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v11m7-9h5m-5 4h5m-5 4h3"/></symbol>
@@ -52,7 +52,7 @@
   </section>
   <div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div>
   <section id="thread" aria-label="Conversation" hidden></section><div id="chat-toast" class="chat-toast" hidden><span id="chat-toast-message" role="status"></span><button type="button" class="secondary" id="chat-undo">Undo</button></div>
-  <footer><form id="compose"><div id="attachment" hidden></div><textarea id="prompt" rows="1" enterkeyhint="send" placeholder="Ask Zoro anything..." aria-label="Message Zoro"></textarea><div class="actions"><div><button class="icon" type="button" id="attach" aria-label="Attach a file"><svg><use href="#clip"/></svg></button><input id="file" type="file" accept=".pdf,.txt,.md,.csv,.json,.js,.mjs,.cjs,.ts,.py,.html,.css,.xml,.yaml,.yml,.log,text/*,application/pdf" hidden><select id="mode" aria-label="Response mode"><option>Auto</option><option>Reason</option><option>Code</option><option>Agent</option></select><button class="status" type="button" id="library-toggle" aria-pressed="true" title="Use document library"><svg><use href="#documents"/></svg><span>Docs</span></button></div><div><button class="secondary" type="button" id="stop-response" hidden>Stop</button><button class="icon" type="button" id="mic-button" aria-label="Dictate message"><svg><use href="#mic"/></svg></button><button class="send" type="submit" aria-label="Send message"><svg><use href="#arrow"/></svg></button></div></div></form><div class="compose-caption"><span id="runtime" hidden></span><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Zoro can make mistakes. Check important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
+  <footer><form id="compose"><div id="attachment" hidden></div><textarea id="prompt" rows="1" enterkeyhint="send" placeholder="Ask Zoro anything..." aria-label="Message Zoro"></textarea><div class="actions"><div><button class="icon" type="button" id="attach" aria-label="Attach a file"><svg><use href="#clip"/></svg></button><button type="button" id="web-search" class="status" aria-pressed="false" hidden>Web</button><input id="file" type="file" accept=".pdf,.txt,.md,.csv,.json,.js,.mjs,.cjs,.ts,.py,.html,.css,.xml,.yaml,.yml,.log,text/*,application/pdf" hidden><select id="mode" aria-label="Response mode"><option>Auto</option><option>Reason</option><option>Code</option><option>Agent</option></select><button class="status" type="button" id="library-toggle" aria-pressed="true" title="Use document library"><svg><use href="#documents"/></svg><span>Docs</span></button></div><div><button class="secondary" type="button" id="stop-response" hidden>Stop</button><button class="icon" type="button" id="mic-button" aria-label="Dictate message"><svg><use href="#mic"/></svg></button><button class="send" type="submit" aria-label="Send message"><svg><use href="#arrow"/></svg></button></div></div></form><div class="compose-caption"><span id="runtime" hidden></span><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Zoro can make mistakes. Check important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
 </main>
 <button type="button" id="drawer-backdrop" tabindex="-1" aria-label="Close panel" hidden></button>
 <section id="activity" aria-label="Task activity" hidden>
@@ -113,7 +113,7 @@
     <button type="button" data-page="calendar" aria-pressed="true">Calendar</button><button type="button" data-page="notes" aria-pressed="false">Notes</button>
     <button type="button" data-page="routines" aria-pressed="false">Routines</button><button type="button" data-page="memory" aria-pressed="false">Memory</button>
   </div>
-  <section data-section="calendar">
+  <section data-section="calendar"><p id="calendar-sync" hidden></p>
     <form id="event-form" class="workspace-form"><label>Event<input name="title" required maxlength="180"></label><div class="field-row"><label>Date<input name="day" type="date" required></label><label>Time<input name="time" type="time" required></label></div><button class="save">Add event</button></form>
     <label class="import-calendar">Import calendar (.ics)<input id="calendar-file" type="file" accept=".ics,text/calendar"></label>
     <div id="calendar-items" class="workspace-items"></div>
@@ -161,7 +161,7 @@
 <dialog id="preferences"><form id="config">
   <button type="button" id="close" class="icon close" aria-label="Close settings">×</button>
   <h2>Settings</h2>
-  <button type="button" class="secondary" id="settings-profile">Profile &amp; privacy</button>
+  <button type="button" class="secondary" id="settings-profile">Profile &amp; privacy</button><button type="button" class="secondary" id="sign-out" hidden>Sign out</button>
   <p>Choose the model Zoro uses for chat and voice.</p>
   <fieldset class="provider-options">
     <legend>Model provider</legend>
@@ -176,7 +176,7 @@
   <label class="tool-toggle" id="tools-label" hidden><input id="tools" type="checkbox"> Enable Agent note tools for this model</label>
   <div class="settings-actions"><button class="save" type="submit">Save settings</button><button type="button" class="secondary" id="discover">Find models</button></div>
   <div id="connection-result" role="status"></div>
-  <section class="wake-setting"><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label></section>
+  <section class="wake-setting"><label>Playback voice<select id="voice-choice"><option value="af_heart">Kokoro · Heart</option><option value="am_michael">Kokoro · Michael</option><option value="piper">Piper · Joe</option></select></label><label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label><button type="button" class="secondary" id="voice-sample">Play sample</button><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label></section>
   <section class="wake-setting"><button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Zoro”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
   <details class="note-list"><summary>Agent notes</summary><div id="notes"></div></details>
 </form></dialog>

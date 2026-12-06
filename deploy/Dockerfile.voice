@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng libsndfile1 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir kokoro-onnx==0.4.9 faster-whisper==1.1.1 fastapi==0.115.12 uvicorn==0.34.0 soundfile==0.13.1
+WORKDIR /voice
+COPY deploy/voice_service.py ./
+RUN useradd -M -u 1000 voice && mkdir /models && chown voice:voice /models
+USER voice
+ENV HF_HOME=/models OMP_NUM_THREADS=2
+CMD ["uvicorn","voice_service:app","--host","0.0.0.0","--port","8080","--workers","1","--no-access-log"]

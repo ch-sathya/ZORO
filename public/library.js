@@ -20,6 +20,7 @@ window.zoroLibrary = (() => {
   }
   button.onclick = () => {
     setEnabled(!useLibrary);
+    window.zoroSync?.save('settings').catch(error => announce(error.message));
     announce(useLibrary ? 'Zoro will search your documents when you ask a question.' : 'Document retrieval off for new replies.');
   };
   setToggle();
@@ -41,6 +42,17 @@ window.zoroLibrary = (() => {
     const response = await fetch('/api/documents' + path, options);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Document request failed.');
+    if (response.status === 202 && data.job) {
+      for (let attempt=0; attempt<120; attempt++) {
+        await new Promise(resolve => setTimeout(resolve,1000));
+        const result = await fetch('/api/document-jobs/' + data.job.id);
+        if (!result.ok) throw new Error('Could not check indexing progress.');
+        const job = await result.json();
+        if (job.state==='done') return {document:job.result};
+        if (job.state==='failed') throw new Error(job.error);
+      }
+      throw new Error('Indexing is still queued. Reopen Documents to check progress.');
+    }
     return data;
   }
 
@@ -79,6 +91,12 @@ window.zoroLibrary = (() => {
     const edit = control('Edit', () => openEditor(document), 'secondary');
     edit.setAttribute('aria-label', 'Edit ' + document.title);
     if (!document.searchable) label.append(node('small', 'Excluded from search'));
+    if (document.downloadable) {
+      const download = node('a', 'Download', 'secondary');
+      download.href = '/api/documents/' + document.id + '/original';
+      download.download = document.title;
+      actions.append(download);
+    }
     actions.append(edit, remove, confirm, cancel);
     row.append(label, actions);
     return row;
@@ -184,6 +202,15 @@ window.zoroLibrary = (() => {
     for (const source of sources) {
       const part = node('div', undefined, 'document-excerpt');
       const location = source.page ? 'page ' + source.page : 'passage ' + source.passage;
+      if (source.url && /^https?:\/\//i.test(source.url)) {
+        const link = node('a','[' + source.label + '] ' + source.title);
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        part.append(link, node('p',source.content));
+        details.append(part);
+        continue;
+      }
       part.append(node('strong', '[' + source.label + '] ' + source.title + ' · ' + location), node('p', source.content));
       details.append(part);
     }

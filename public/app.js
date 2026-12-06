@@ -5,6 +5,7 @@ const read = (store, key, fallback) => {
 };
 const conversations = read(localStorage, 'zoro.conversations', []);
 const notes = read(localStorage, 'zoro.notes', []);
+let voiceOptions = read(localStorage, 'zoro.voice', { voice:'af_heart', speed:1 });
 let profile = read(localStorage, 'zoro.profile', {});
 let privacy = { history: true, memory: true, ...read(localStorage, 'zoro.privacy', {}) };
 const stored = read(sessionStorage, 'zoro.prefs', {});
@@ -80,7 +81,8 @@ function leaveChat() {
   clearAttachment();
 }
 function persist() {
-  localStorage.setItem('zoro.conversations', JSON.stringify(conversations.filter(chat => !chat.temporary)));
+  if (!server.account) localStorage.setItem('zoro.conversations', JSON.stringify(conversations.filter(chat => !chat.temporary)));
+  window.zoroSync?.save('chats').catch(() => {});
   if (active && !active.temporary) sessionStorage.setItem('zoro.active', active.id);
   else sessionStorage.removeItem('zoro.active');
 }
@@ -95,7 +97,7 @@ window.addEventListener('storage', event => {
     privacy = { history: true, memory: true, ...read(localStorage, 'zoro.privacy', {}) };
     return;
   }
-  if (event.key !== 'zoro.conversations') return;
+  if (event.key !== 'zoro.conversations' || server.account) return;
   const previous = active;
   const incoming = [...conversations.filter(chat => chat.temporary), ...read(localStorage, 'zoro.conversations', [])];
   const storedPending = pending && incoming.find(chat => chat.id === pending.id);
@@ -229,7 +231,7 @@ function openProfile() {
 }
 $('profile-open').onclick = openProfile;
 $('settings-profile').onclick = () => { $('preferences').close(); openProfile(); };
-$('profile-form').onsubmit = event => {
+$('profile-form').onsubmit = async event => {
   event.preventDefault();
   profile = { name: $('profile-edit-name').value.trim(), workspace: $('profile-edit-workspace').value.trim() };
   privacy = { history: $('privacy-history').checked, memory: $('privacy-memory').checked };
@@ -237,18 +239,29 @@ $('profile-form').onsubmit = event => {
   localStorage.setItem('zoro.privacy', JSON.stringify(privacy));
   window.zoroLibrary?.setEnabled($('privacy-docs').checked);
   renderProfile();
-  $('profile-feedback').textContent = 'Profile and privacy settings saved.';
+  $('profile-feedback').textContent = 'Saving…';
+  try {
+    await window.zoroSync?.save('settings');
+    $('profile-feedback').textContent = 'Profile and privacy settings saved.';
+  } catch (error) { $('profile-feedback').textContent = error.message; }
 };
-$('profile-export').onclick = () => {
-  const data = { profile, privacy: { ...privacy, documentRetrieval: window.zoroLibrary?.enabled() ?? true },
+$('profile-export').onclick = async () => {
+  let data = { profile, privacy: { ...privacy, documentRetrieval: window.zoroLibrary?.enabled() ?? true },
     chats: conversations.filter(chat => !chat.temporary) };
+  if (server.account) {
+    try {
+      const response = await fetch('/api/owner/export');
+      if (!response.ok) throw new Error('Could not export account data.');
+      data = await response.json();
+    } catch(error) { $('profile-feedback').textContent = error.message; return; }
+  }
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'zoro-profile-and-chats.json';
+  link.download = server.account ? 'zoro-account-export.json' : 'zoro-profile-and-chats.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-  $('profile-feedback').textContent = 'Exported your profile, privacy preferences, and saved chats.';
+  $('profile-feedback').textContent = server.account ? 'Exported your account and workspace data.' : 'Exported your profile, privacy preferences, and saved chats.';
 };
 renderProfile();
 
@@ -451,6 +464,16 @@ function updateStatus() {
   const outputEngine = server.speech?.voice ? ' Playback voice: ' + server.speech.voice + '.' : ' Playback uses your browser voice.';
   $('voice-engine').textContent = inputEngine + outputEngine;
   $('voice-file').disabled = !server.speech?.transcribe;
+  $('web-search').hidden = !server.integrations?.search;
+  $('sign-out').hidden = !server.account;
+  $('profile-export').textContent = server.account ? 'Export account and workspace' : 'Export profile and chats';
+  for (const option of $('voice-choice').options) {
+    option.disabled = option.value === 'piper' ? Boolean(server.speech?.kokoro && !server.speech?.piper) : !server.speech?.kokoro;
+  }
+  if (server.speech?.kokoro && !server.speech?.piper && voiceOptions.voice === 'piper') voiceOptions.voice = 'af_heart';
+  $('voice-choice').value = server.speech?.kokoro ? voiceOptions.voice : 'piper';
+  $('voice-speed').value = voiceOptions.speed;
+  $('voice-sample').disabled = !server.speech?.synthesize;
 }
 const statusReady = fetch('/api/status', { signal: AbortSignal.timeout(7000) }).then(response => {
   if (!response.ok) throw new Error('Could not load app settings.');
@@ -536,14 +559,35 @@ $('discover').onclick = async () => {
     $('discover').disabled = false;
   }
 };
-$('config').onsubmit = event => {
+$('config').onsubmit = async event => {
   event.preventDefault();
   drafts[editingProvider] = formProfile();
   prefs.provider = editingProvider;
   prefs.profiles = drafts;
   sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
+  voiceOptions = { voice:$('voice-choice').value, speed:Number($('voice-speed').value) };
+  localStorage.setItem('zoro.voice', JSON.stringify(voiceOptions));
   updateStatus();
+  $('connection-result').textContent = 'Saving…';
+  try {
+    await window.zoroSync?.save('settings');
+    $('preferences').close();
+  } catch (error) { $('connection-result').textContent = error.message; }
+};
+$('voice-sample').onclick = () => {
+  const output = $('voice-output');
   $('preferences').close();
+  window.zoroVoice.play('Hello. I’m Zoro, your personal assistant.', output,
+    () => announce('Press Play to hear the sample.'), {voice:$('voice-choice').value,speed:Number($('voice-speed').value)})
+    .catch(error => announce(error.message));
+};
+$('sign-out').onclick = async () => {
+  const response = await fetch('/api/logout', {method:'POST'});
+  if (response.ok) { sessionStorage.removeItem('zoro.prefs'); location.reload(); }
+};
+$('web-search').onclick = event => {
+  const button = event.currentTarget;
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
 };
 function setAttachment(value) {
   attached = value;
@@ -604,6 +648,77 @@ function stopResponse() {
 }
 $('stop-response').onclick = stopResponse;
 
+async function readReplyStream(response, signal) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const chunks = [];
+  let wake;
+  let ended = false;
+  let piece = '';
+  let result;
+  let spoken = 0;
+  let streamingSpeech;
+  const segments = async function* () {
+    while (chunks.length || !ended) {
+      if (chunks.length) yield chunks.shift();
+      else await new Promise(resolve=>{ wake=resolve; });
+    }
+  };
+  const clean = text => text.replace(/```[\s\S]*?```/g,'Code is in the chat.').replace(/[*#_`]/g,'').trim();
+  function queue(text) {
+    const content = clean(text).slice(0, Math.max(0,4500-spoken));
+    if (!content || !voiceEnabled) return;
+    spoken += content.length;
+    chunks.push(content);
+    wake?.();
+    if (!streamingSpeech) {
+      speaking = true;
+      updateOrb();
+      streamingSpeech = window.zoroVoice.play(segments(),$('voice-output'),
+        ()=>announce('Press Play to hear Zoro’s reply.'),voiceOptions).catch(()=>{
+        announce('Spoken playback is unavailable. You can read the reply in chat.');
+      }).finally(()=>{
+        speaking = false;
+        updateOrb();
+        if (voiceEnabled && !pending && !recognition) listen(true);
+      });
+    }
+  }
+  try {
+    let buffered = '';
+    for (;;) {
+      signal.throwIfAborted();
+      const {value,done} = await reader.read();
+      if (done) break;
+      buffered += value;
+      let end;
+      while ((end=buffered.indexOf('\n'))>=0) {
+        const line = buffered.slice(0,end).trimEnd();
+        buffered = buffered.slice(end+1);
+        if (!line.startsWith('data:')) continue;
+        const event = JSON.parse(line.slice(5));
+        if (event.error) throw new Error(event.error);
+        if (event.result) result=event.result;
+        if (event.delta) {
+          piece += event.delta;
+          const boundary = piece.search(/[.!?](?:\s|$)/);
+          // Avoid reading an unfinished fenced code block as spoken text.
+          if (boundary >= 0 && (piece.match(/```/g)?.length || 0) % 2 === 0) {
+            queue(piece.slice(0,boundary+1));
+            piece = piece.slice(boundary+1);
+          }
+        }
+      }
+    }
+    if (!result) throw new Error('The model stream ended early.');
+    queue(piece);
+    return {result, spoken:Boolean(streamingSpeech)};
+  } finally {
+    ended=true;
+    wake?.();
+    await reader.cancel().catch(()=>{});
+  }
+}
+
 async function requestReply(chat, mode) {
   if (pending) return;
   const latest = chat.messages.at(-1);
@@ -631,6 +746,7 @@ async function requestReply(chat, mode) {
     controller.signal.throwIfAborted();
     const modelConfig = providerRequest();
     let result;
+    let streamedSpeech = false;
     if (workflow) {
       latest.taskId ||= crypto.randomUUID();
       persist();
@@ -639,10 +755,16 @@ async function requestReply(chat, mode) {
       const response = await fetch('/api/chat', {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages, mode, ...modelConfig, library: window.zoroLibrary?.enabled() === true, memory: privacy.memory }),
+        body: JSON.stringify({ messages, mode, ...modelConfig, library: window.zoroLibrary?.enabled() === true, memory: privacy.memory, stream:voiceEnabled && Boolean(server.speech?.synthesize), web:$('web-search').getAttribute('aria-pressed') === 'true' }),
       });
-      result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      if (response.headers.get('content-type')?.includes('text/event-stream')) {
+        const streamed = await readReplyStream(response,controller.signal);
+        result = streamed.result;
+        streamedSpeech = streamed.spoken;
+      } else {
+        result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+      }
     }
     if (controller.signal.aborted || !conversations.includes(chat)) return;
     chat.messages.push({
@@ -653,12 +775,12 @@ async function requestReply(chat, mode) {
     });
     if (result.notes.length) {
       notes.unshift(...result.notes);
-      localStorage.setItem('zoro.notes', JSON.stringify(notes));
+      if (!server.account) localStorage.setItem('zoro.notes', JSON.stringify(notes));
       window.zoroWorkspace?.importNotes().catch(() => {});
       announce(result.notes.length === 1 ? 'Note saved in Settings.' : 'Notes saved in Settings.');
     }
     persist();
-    if (voiceEnabled && active === chat) speak(result.reply);
+    if (voiceEnabled && active === chat && !streamedSpeech) speak(result.reply);
   } catch (failure) {
     if (voiceEnabled) stopVoice();
     if (controller.signal.aborted && conversations.includes(chat)) error = { chat, mode, message: 'Response stopped.' };
@@ -679,10 +801,12 @@ function buildMessage(text, attachment, mode) {
   return { role: 'user', content, display, text, attachment, mode };
 }
 
-$('compose').onsubmit = event => {
+$('compose').onsubmit = async event => {
   event.preventDefault();
+  await statusReady;
   const value = prompt.value.trim();
   if ((!value && !attached) || pending || attachmentRequest) return;
+  if (window.zoroSync?.ready() === false) return announce('Wait for account sync before sending.');
   if (value.length > 30_000) return announce('Keep your message under 30,000 characters.');
   if (!active) {
     active = { id: crypto.randomUUID(), title: (value || attached.name).slice(0, 55), messages: [], temporary: !privacy.history };
@@ -835,6 +959,7 @@ function speak(reply) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text.slice(0, 4500));
     utterance.lang = navigator.language;
+    utterance.rate = voiceOptions.speed;
     utterance.onend = stopSpeaking;
     utterance.onerror = () => {
       if (turn !== speechTurn) return;
@@ -844,7 +969,7 @@ function speak(reply) {
     window.speechSynthesis.speak(utterance);
   }
   if (!server.speech?.synthesize) return browserSpeech();
-  window.zoroVoice.play(text, $('voice-output'), () => announce('Press Play to hear Zoro’s reply.'))
+  window.zoroVoice.play(text, $('voice-output'), () => announce('Press Play to hear Zoro’s reply.'), voiceOptions)
     .then(stopSpeaking).catch(() => { if (turn === speechTurn) browserSpeech(); });
 }
 

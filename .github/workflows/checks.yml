@@ -1,0 +1,47 @@
+name: Zoro checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          for file in *.mjs public/*.js scripts/*.mjs; do node --check "$file"; done
+          bash -n scripts/backup.sh scripts/restore.sh
+          python3 -m py_compile deploy/voice_service.py
+      - name: Run production API checks
+        env:
+          DATABASE_URL: postgres://postgres:fixture@127.0.0.1:5432/postgres
+          ZORO_SESSION_SECRET: fixture-secret-not-for-deployment-123
+          ZORO_ORIGIN: https://localhost
+          ZORO_TEST_URL: http://localhost:3210
+          ZORO_TEST_PASSWORD: fixture-password-long
+          ZORO_UPLOAD_DIR: /tmp/zoro-ci-uploads
+          PORT: 3210
+        run: |
+          export ZORO_PASSWORD_HASH="$(printf '%s' "$ZORO_TEST_PASSWORD" | node scripts/hash-password.mjs)"
+          node server.mjs > /tmp/zoro-app.log 2>&1 &
+          app=$!
+          node worker.mjs > /tmp/zoro-worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$app" "$worker" 2>/dev/null || true; cat /tmp/zoro-app.log /tmp/zoro-worker.log' EXIT
+          for attempt in {1..20}; do if curl -fsS http://localhost:3210/healthz; then break; fi; sleep 1; done
+          npm test

@@ -238,3 +238,15 @@ main>footer{padding:0 0 8px}
   .launcher-card[data-slot="1"]{--offset:76px}
   .launcher-controls .icon{height:29px;width:29px}
 }
+
+/* Let the workspace use available laptop width while keeping replies readable. */
+main{--content-width:min(calc(100% - var(--gutter) - var(--gutter)),1120px)}
+#thread article:not(.user){max-width:78ch}
+#thread article.user{max-width:min(90%,72ch)}
+#sync-state{max-width:55%;overflow-wrap:anywhere}
+#voice-choice{max-width:100%;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px}
+#web-search[aria-pressed=true]{border-color:var(--text)}
+@media(min-width:900px) and (max-height:820px){
+  .welcome-panel{padding-block:6px}
+  .orb-stage{height:86px}
+}
