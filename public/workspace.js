@@ -50,7 +50,7 @@ const workspaceUI = (() => {
     refreshNotificationButton();
   };
   refreshNotificationButton();
-  let activityOpen = !matchMedia('(max-width: 1060px)').matches;
+  let activityOpen = !activityCompact.matches;
 
   async function api(path, body, signal) {
     const response = await fetch(path, body === undefined ? { signal } : {
@@ -65,13 +65,16 @@ const workspaceUI = (() => {
   }
 
   const send = body => api('/api/workspace', body);
-  function showActivity(open) {
+  function showActivity(open, returnFocus = false) {
+    if (open && sidebarCompact.matches) showSidebar(false);
     activityOpen = open;
     select('activity').hidden = !open;
     select('activity-toggle').setAttribute('aria-expanded', String(open));
+    syncDrawers();
+    if (returnFocus) select(open ? 'activity-close' : 'activity-toggle').focus();
   }
-  select('activity-toggle').onclick = () => showActivity(!activityOpen);
-  select('activity-close').onclick = () => showActivity(false);
+  select('activity-toggle').onclick = () => showActivity(!activityOpen, activityCompact.matches);
+  select('activity-close').onclick = () => showActivity(false, true);
   showActivity(activityOpen);
 
   function button(label, callback) {
@@ -359,7 +362,7 @@ const workspaceUI = (() => {
     if (work.kind === 'brief') await importNotes();
     let task = await api('/api/workspace', { action: 'run', ...work, id }, signal);
     if (task.state === 'failed') task = await api('/api/workspace', { action: 'resume', id: task.id }, signal);
-    showActivity(true);
+    if (!activityCompact.matches) showActivity(true);
     refresh();
     if (task.kind === 'reminder') return 'Reminder scheduled for ' + formatDue(task.due) + '. You can manage it in Activity.';
     for (let attempt = 0; attempt < 260; attempt++) {
@@ -489,7 +492,7 @@ const workspaceUI = (() => {
     updateOrb();
   };
 
-  return { workflow, run, refresh, importNotes, openCodeFile, saveReply, hasWork: () => current.tasks.some(task => task.state === 'running'),
+  return { workflow, run, refresh, closeActivity: returnFocus => showActivity(false, returnFocus), importNotes, openCodeFile, saveReply, hasWork: () => current.tasks.some(task => task.state === 'running'),
     needsApproval: () => Boolean(proposed) };
 })();
 window.zoroWorkspace = workspaceUI;

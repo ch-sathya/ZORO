@@ -158,3 +158,83 @@ dialog input,.workspace-dialog textarea,#edit-message{background:var(--inset);bo
   .launcher .launcher-card{transition:none}
 }
 .launcher-card:is([data-slot="1"],[data-slot="2"]) .launcher-caption{text-align:right}
+
+/* Shared content edges for chat, launcher, and composer. */
+body{
+  --gutter:10px;
+  --side:194px;
+  position:relative;
+  height:100dvh;
+  height:var(--keyboard-height,100dvh);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main{--content-width:min(calc(100% - var(--gutter) - var(--gutter)),740px)}
+main>header,.welcome-panel,#thread-bar,#thread,main>footer{
+  width:var(--content-width);
+  margin-inline:auto;
+  min-width:0;
+}
+main>header{margin-top:var(--gutter);height:44px;padding-inline:9px}
+header>div:first-child{min-width:0;flex:1;gap:6px}
+header .header-actions{flex:none;gap:5px}
+#orb-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sidebar{padding:14px 12px 10px;margin:var(--gutter) 0 var(--gutter) var(--gutter)}
+#sidebar .new{margin-top:16px;padding-block:8px}
+#sidebar .section-label{margin:18px 7px 7px}
+#sidebar .history,#sidebar .settings{padding-block:7px}
+#sidebar .side-bottom{flex:none}
+#sidebar .profile{margin-top:8px;padding-top:8px}
+#activity{width:250px;padding:14px 11px 10px;margin:var(--gutter) var(--gutter) var(--gutter) 0}
+#welcome{padding:10px 0}
+main:has(#welcome:not([hidden])) #welcome{flex:0 1 auto;margin-top:auto}
+main:has(#welcome:not([hidden]))>footer{margin-bottom:auto}
+.welcome-panel{min-height:0;padding:8px 9px 10px;border-radius:20px}
+.orb-stage{width:145px;height:99px}
+#welcome h1{font-size:clamp(23px,3.6vw,37px);margin:0 0 4px}
+.launcher .cards{height:146px}
+.launcher .launcher-card{width:132px;height:133px;top:5px}
+.launcher-caption{min-height:40px;padding-block:5px}
+.launcher-icon svg{width:27px;height:27px}
+#thread-bar{padding:7px 1px 6px;margin-top:6px}
+#thread{padding:12px 0 6px;overscroll-behavior:contain}
+#thread article{margin-bottom:14px}
+#thread article.user{padding:7px 11px}
+main>footer{padding:0 0 8px}
+#compose,.compose-caption,#voice-output{width:100%}
+#compose{padding:7px 8px}
+.compose-caption{margin-top:5px}
+.actions,.actions>div{gap:5px}
+.actions{flex-wrap:wrap}
+#drawer-backdrop{position:absolute;inset:0;width:100%;height:100%;z-index:4;background:#0007}
+@media(max-width:1060px){
+  #activity{
+    position:absolute;z-index:5;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);
+    right:env(safe-area-inset-right);margin:0;height:auto;
+    width:min(300px,calc(100% - 18px));max-width:none;
+    border-radius:16px 0 0 16px;
+  }
+}
+@media(max-width:770px){
+  body{--gutter:8px}
+  #sidebar{
+    position:absolute;z-index:5;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);
+    left:env(safe-area-inset-left);margin:0;height:auto;
+    width:min(244px,calc(100% - 18px));overflow-y:auto;
+  }
+  main>header{height:48px;padding-inline:5px}
+  header #reopen,#collapse,#activity-close{width:40px;height:40px}
+  header .header-actions .status{min-height:36px}
+  #welcome{padding-top:7px}
+  .orb-stage{width:129px;height:91px}
+  #prompt,dialog input,dialog textarea{font-size:16px}
+  #compose #prompt{min-height:35px;max-height:min(130px,calc(var(--keyboard-height,100dvh) * .32))}
+  #compose .actions .icon,#compose .send{height:40px;width:40px}
+  dialog{max-height:min(85dvh,calc(var(--keyboard-height,100dvh) - 20px))}
+}
+@media(max-width:550px){
+  .launcher .cards{height:128px}
+  .launcher .launcher-card{width:106px;height:117px}
+  .launcher-card[data-slot="-1"]{--offset:-76px}
+  .launcher-card[data-slot="1"]{--offset:76px}
+  .launcher-controls .icon{height:29px;width:29px}
+}

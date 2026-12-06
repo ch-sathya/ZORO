@@ -397,7 +397,7 @@ function render(scroll = true) {
         prompt.value = chatDrafts.get(chat.id) || '';
         resize();
       }
-      if (window.matchMedia('(max-width: 770px)').matches) document.body.classList.add('collapsed');
+      if (sidebarCompact.matches) showSidebar(false);
       persist();
       render();
     };
@@ -724,7 +724,7 @@ function newChat() {
   resize();
   persist();
   render();
-  if (window.matchMedia('(max-width: 770px)').matches) document.body.classList.add('collapsed');
+  if (sidebarCompact.matches) showSidebar(false);
   prompt.focus();
 }
 $('new').onclick = newChat;
@@ -734,8 +734,61 @@ document.addEventListener('keydown', event => {
     newChat();
   }
 });
-$('collapse').onclick = $('reopen').onclick = () => document.body.classList.toggle('collapsed');
-if (window.matchMedia('(max-width: 770px)').matches) document.body.classList.add('collapsed');
+const sidebarCompact = matchMedia('(max-width: 770px)');
+const activityCompact = matchMedia('(max-width: 1060px)');
+const panelBackdrop = $('drawer-backdrop');
+
+function syncDrawers() {
+  const sidebarOverlay = sidebarCompact.matches && !document.body.classList.contains('collapsed');
+  const activityOverlay = activityCompact.matches && !$('activity').hidden;
+  panelBackdrop.hidden = !sidebarOverlay && !activityOverlay;
+}
+function showSidebar(open, returnFocus = false) {
+  if (open && sidebarCompact.matches) window.zoroWorkspace?.closeActivity();
+  document.body.classList.toggle('collapsed', !open);
+  $('reopen').setAttribute('aria-expanded', String(open));
+  syncDrawers();
+  if (returnFocus && !open) $('reopen').focus();
+}
+function dismissDrawer() {
+  if (activityCompact.matches && !$('activity').hidden) {
+    window.zoroWorkspace?.closeActivity(true);
+  } else if (sidebarCompact.matches && !document.body.classList.contains('collapsed')) {
+    showSidebar(false, true);
+  }
+}
+$('collapse').onclick = () => showSidebar(false, true);
+$('reopen').onclick = () => {
+  showSidebar(true);
+  $('collapse').focus();
+};
+panelBackdrop.onclick = dismissDrawer;
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !panelBackdrop.hidden && !document.querySelector('dialog[open]')) dismissDrawer();
+});
+$('sidebar').addEventListener('click', event => {
+  if (sidebarCompact.matches && event.target.closest('#library-open,#workspace-open,#studio-open,#settings,#profile-open')) {
+    showSidebar(false);
+  }
+});
+sidebarCompact.addEventListener('change', event => showSidebar(!event.matches));
+activityCompact.addEventListener('change', syncDrawers);
+showSidebar(!sidebarCompact.matches);
+
+const visualViewport = window.visualViewport;
+if (visualViewport) {
+  function fitKeyboardViewport() {
+    const input = document.activeElement;
+    const editing = input?.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])');
+    const keyboardOpen = (sidebarCompact.matches || matchMedia('(pointer: coarse)').matches) &&
+      editing && visualViewport.scale === 1 && innerHeight - visualViewport.height > 100;
+    if (keyboardOpen) document.documentElement.style.setProperty('--keyboard-height', visualViewport.height + 'px');
+    else document.documentElement.style.removeProperty('--keyboard-height');
+  }
+  visualViewport.addEventListener('resize', fitKeyboardViewport, { passive: true });
+  document.addEventListener('focusin', fitKeyboardViewport);
+  document.addEventListener('focusout', () => requestAnimationFrame(fitKeyboardViewport));
+}
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
