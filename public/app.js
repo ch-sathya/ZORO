@@ -1048,16 +1048,16 @@ function paint(time = 0) {
   const size = 134;
   ctx.clearRect(0, 0, 360, 360);
   const glow = ctx.createRadialGradient(178, 190, 60, 180, 180, 174);
-  glow.addColorStop(0, '#5d8cff30');
-  glow.addColorStop(.73, '#467cff62');
-  glow.addColorStop(1, '#467cff00');
+  glow.addColorStop(0, '#8a8a8a30');
+  glow.addColorStop(.73, '#7a7a7a62');
+  glow.addColorStop(1, '#7a7a7a00');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 360, 360);
   const core = ctx.createRadialGradient(126, 93, 9, 180, 180, size);
-  core.addColorStop(0, '#a4d9f9');
-  core.addColorStop(.44, '#3b6ea7');
-  core.addColorStop(.8, '#102344');
-  core.addColorStop(1, '#467dbe');
+  core.addColorStop(0, '#d0d0d0');
+  core.addColorStop(.44, '#676767');
+  core.addColorStop(.8, '#212121');
+  core.addColorStop(1, '#767676');
   ctx.beginPath();
   ctx.arc(180, 180, size, 0, Math.PI * 2);
   ctx.fillStyle = core;
@@ -1073,7 +1073,7 @@ function paint(time = 0) {
     const light = Math.max(0, -.34 * nx - .62 * y + .42 * nz);
     const edge = (1 - nz) ** 2;
     const alpha = Math.min(1, .08 + .46 * light + .42 * edge + grain * .38 + .15 * ripple);
-    ctx.fillStyle = 'rgba(' + (ripple > .32 ? '231,249,255,' : '118,188,255,') + alpha + ')';
+    ctx.fillStyle = 'rgba(' + (ripple > .32 ? '248,248,248,' : '177,177,177,') + alpha + ')';
     const dot = .65 + grain * .85 + edge * .5;
     ctx.fillRect(180 + nx * radius, 180 + y * radius, dot, dot);
   }

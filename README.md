@@ -10,7 +10,7 @@ Open http://127.0.0.1:3000. Settings keeps separate model profiles per provider 
 
 ## Appearance
 
-Use the three swatches in the sidebar to choose Cobalt, Amber, or Silver. Zoro remembers the choice in your browser. Use the arrows below the launcher, or the left and right arrow keys when the launcher is focused, to browse quick actions.
+Zoro uses a black-and-white glass interface. Use the arrows below the launcher, or the left and right arrow keys when the launcher is focused, to browse quick actions.
 
 ## Where data is stored
 

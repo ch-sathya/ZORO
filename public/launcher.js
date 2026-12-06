@@ -1,29 +1,6 @@
 'use strict';
 
 (() => {
-  const root = document.documentElement;
-  const swatches = [...document.querySelectorAll('.swatch[data-theme]')];
-  const themes = new Set(swatches.map(swatch => swatch.dataset.theme));
-
-  function applyTheme(name) {
-    const theme = themes.has(name) ? name : 'cobalt';
-    root.dataset.theme = theme;
-    for (const swatch of swatches) {
-      swatch.setAttribute('aria-pressed', String(swatch.dataset.theme === theme));
-    }
-  }
-
-  applyTheme(localStorage.getItem('zoro.appearance'));
-  for (const swatch of swatches) {
-    swatch.addEventListener('click', () => {
-      localStorage.setItem('zoro.appearance', swatch.dataset.theme);
-      applyTheme(swatch.dataset.theme);
-    });
-  }
-  window.addEventListener('storage', event => {
-    if (event.storageArea === localStorage && event.key === 'zoro.appearance') applyTheme(event.newValue);
-  });
-
   const launcher = document.querySelector('.launcher');
   const cards = [...launcher.querySelectorAll('.launcher-card')];
   const current = document.getElementById('launcher-current');
