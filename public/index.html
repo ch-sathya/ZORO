@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script></head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="documents" viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v11m7-9h5m-5 4h5m-5 4h3"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.3-3.5A7.5 7.5 0 1 1 20 11.5Z"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="m9 4-.5 2.2-2 1.2-2.2-.6-2 3.4L4 12l.1 2-1.8 1.7 2 3.4 2.2-.6 2 1.2L9 22h4l.5-2.3 2-1.2 2.2.6 2-3.4-1.8-1.7.1-2 1.7-1.8-2-3.4-2.2.6-2-1.2L13 4Z"/><circle cx="11" cy="13" r="3"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l8-8m-5 11 7-7"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
+</defs></svg>
+<aside id="sidebar">
+  <div class="brand"><strong class="wordmark">ZORO</strong><button id="collapse" class="icon" aria-label="Toggle sidebar"><svg><use href="#panel"/></svg></button></div>
+  <button class="new" id="new"><svg><use href="#plus"/></svg> New chat <kbd>⌘ K</kbd></button>
+  <label class="chat-search"><svg><use href="#search"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats"></label><div class="section-label">CHATS</div><nav id="recent" aria-label="Recent conversations"></nav>
+  <div class="side-bottom">
+    <button class="settings" id="library-open"><svg><use href="#documents"/></svg> Documents</button>
+    <button class="settings" id="workspace-open"><svg><use href="#target"/></svg> Workspace</button>
+    <button class="settings" id="studio-open"><svg><use href="#code"/></svg> Code studio</button><button class="settings" id="settings"><svg><use href="#gear"/></svg> Settings</button><button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
+</aside>
+<main>
+  <header><div><button id="reopen" class="icon" aria-label="Toggle sidebar"><svg><use href="#panel"/></svg></button><button id="mini-orb" class="mini-orb" aria-label="Toggle voice conversation"><span></span></button><strong id="orb-status" role="status" hidden></strong></div><div class="header-actions"><button id="activity-toggle" class="status" aria-expanded="true" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
+  <section id="welcome"><div class="orb-stage"><span class="orbit"></span><span class="orbit outer"></span><button id="orb" aria-label="Start voice conversation" aria-pressed="false"><canvas id="sphere" width="360" height="360"></canvas></button></div>
+    <h1>What’s the mission<span>?</span></h1><p>Ask a question or give Zoro a task to run.</p>
+    <div class="cards">
+      <button data-mode="Agent" data-prompt="Brief me for tomorrow"><span class="tile"><svg><use href="#spark"/></svg></span><strong>Tomorrow’s briefing</strong><small>Review your calendar and notes</small><b aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg></b></button>
+      <button data-mode="Code" data-prompt="Help me write or debug some code. "><span class="tile"><svg><use href="#code"/></svg></span><strong>Code</strong><small>Write, debug, and explain code</small><b aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg></b></button>
+      <button data-open="workspace"><span class="tile"><svg><use href="#target"/></svg></span><strong>Schedule a task</strong><small>Set reminders or daily briefings</small><b aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></svg></b></button>
+    </div>
+  </section>
+  <div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div>
+  <section id="thread" aria-label="Conversation" hidden></section><div id="chat-toast" class="chat-toast" hidden><span id="chat-toast-message" role="status"></span><button type="button" class="secondary" id="chat-undo">Undo</button></div>
+  <footer><form id="compose"><div id="attachment" hidden></div><textarea id="prompt" rows="1" placeholder="Ask Zoro anything..." aria-label="Message Zoro"></textarea><div class="actions"><div><button class="icon" type="button" id="attach" aria-label="Attach a file"><svg><use href="#clip"/></svg></button><input id="file" type="file" accept=".pdf,.txt,.md,.csv,.json,.js,.mjs,.cjs,.ts,.py,.html,.css,.xml,.yaml,.yml,.log,text/*,application/pdf" hidden><select id="mode" aria-label="Response mode"><option>Auto</option><option>Reason</option><option>Code</option><option>Agent</option></select><button class="status" type="button" id="library-toggle" aria-pressed="true" title="Use document library"><svg><use href="#documents"/></svg><span>Docs</span></button></div><div><button class="secondary" type="button" id="stop-response" hidden>Stop</button><button class="icon" type="button" id="mic-button" aria-label="Dictate message"><svg><use href="#mic"/></svg></button><button class="send" type="submit" aria-label="Send message"><svg><use href="#arrow"/></svg></button></div></div></form><div class="compose-caption"><span id="runtime" hidden></span><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Zoro can make mistakes. Check important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
+</main>
+<section id="activity" aria-label="Task activity">
+  <div class="activity-heading"><div><h2>Activity</h2><p id="activity-summary">Loading tasks…</p></div><button id="activity-close" class="icon close-panel" aria-label="Close activity">×</button></div>
+  <div id="activity-feed"></div>
+</section>
+<dialog id="chat-dialog" aria-labelledby="chat-dialog-title">
+  <button type="button" id="chat-dialog-close" class="icon close" aria-label="Close chat options">×</button>
+  <h2 id="chat-dialog-title">Chat options</h2>
+  <form id="chat-rename"><label>Chat title<input id="chat-name" required maxlength="100"></label><button type="submit" class="save">Rename</button></form>
+  <div class="settings-actions chat-dialog-actions"><button type="button" class="secondary" id="chat-pin">Pin chat</button><button type="button" class="secondary" id="chat-export">Export Markdown</button><button type="button" class="danger" id="chat-delete">Delete chat</button></div>
+</dialog>
+<dialog id="profile-dialog" class="workspace-dialog" aria-labelledby="profile-title">
+  <button type="button" class="icon close" data-close="profile-dialog" aria-label="Close profile">×</button>
+  <h2 id="profile-title">Profile &amp; privacy</h2>
+  <form id="profile-form">
+    <label>Display name<input id="profile-edit-name" maxlength="60" placeholder="You"></label>
+    <label>Workspace name<input id="profile-edit-workspace" maxlength="80" placeholder="Personal workspace"></label>
+    <fieldset class="privacy-settings">
+      <legend>Privacy</legend>
+      <label><input type="checkbox" id="privacy-history"><span>Save chat history<small>When off, the browser won’t save new chat turns. Replies still use your selected model. Documents and workspace tasks are stored separately.</small></span></label>
+      <label><input type="checkbox" id="privacy-docs"><span>Use document retrieval<small>Allows matching excerpts to be sent to the model you select.</small></span></label>
+      <label><input type="checkbox" id="privacy-memory"><span>Personalize chat with saved preferences<small>Controls whether workspace preferences are included in model-generated chat replies.</small></span></label>
+    </fieldset>
+    <div class="settings-actions"><button type="submit" class="save">Save profile &amp; privacy</button><button type="button" class="secondary" id="profile-export">Export profile and chats</button></div>
+  </form>
+  <p id="profile-feedback" role="status"></p>
+</dialog>
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form"><h2 id="edit-title">Edit message</h2><p>The updated message replaces this turn and its reply.</p>
+  <label>Message<textarea id="edit-message" maxlength="30000" rows="5" required></textarea></label>
+  <div class="settings-actions"><button type="submit" class="save">Save and resend</button><button type="button" id="edit-cancel" class="secondary">Cancel</button></div></form>
+</dialog>
+<dialog id="library-dialog" class="workspace-dialog" aria-labelledby="library-title">
+  <button type="button" class="icon close" data-close="library-dialog" aria-label="Close documents">×</button>
+  <h2 id="library-title">Documents</h2>
+  <p>Add documents once and ask about them in any chat. When Docs is on, matching passages are sent to your active model.</p>
+  <div class="library-upload"><button type="button" class="save" id="library-add">Add documents</button><span>Searchable PDF up to 200 pages, text, Markdown, CSV, JSON</span></div>
+  <input id="library-files" type="file" accept=".pdf,.txt,.md,.markdown,.csv,.json,application/pdf,text/plain,text/markdown,text/csv,application/json" multiple hidden>
+  <p id="library-feedback" role="status"></p>
+  <div id="library-list" class="workspace-items"></div>
+</dialog>
+<dialog id="document-editor" class="workspace-dialog" aria-labelledby="document-edit-title">
+  <button type="button" class="icon close" data-close="document-editor" aria-label="Close document editor">×</button>
+  <h2 id="document-edit-title">Edit document</h2>
+  <form id="document-edit-form">
+    <label>Document title<input id="document-name" required maxlength="220"></label>
+    <label>Replacement file (optional)<input id="document-replacement" type="file" accept=".pdf,.txt,.md,.markdown,.csv,.json"></label>
+    <label class="tool-toggle"><input id="document-searchable" type="checkbox"> Include in document search</label>
+    <button class="save" type="submit">Save document</button>
+  </form>
+  <p id="document-edit-feedback" role="status"></p>
+</dialog>
+<dialog id="workspace-dialog" class="workspace-dialog">
+  <button type="button" class="icon close" data-close="workspace-dialog" aria-label="Close workspace">×</button>
+  <h2>Workspace</h2>
+  <div class="workspace-tabs" role="group" aria-label="Workspace section">
+    <button type="button" data-page="calendar" aria-pressed="true">Calendar</button><button type="button" data-page="notes" aria-pressed="false">Notes</button>
+    <button type="button" data-page="routines" aria-pressed="false">Routines</button><button type="button" data-page="memory" aria-pressed="false">Memory</button>
+  </div>
+  <section data-section="calendar">
+    <form id="event-form" class="workspace-form"><label>Event<input name="title" required maxlength="180"></label><div class="field-row"><label>Date<input name="day" type="date" required></label><label>Time<input name="time" type="time" required></label></div><button class="save">Add event</button></form>
+    <label class="import-calendar">Import calendar (.ics)<input id="calendar-file" type="file" accept=".ics,text/calendar"></label>
+    <div id="calendar-items" class="workspace-items"></div>
+  </section>
+  <section data-section="notes" hidden>
+    <form id="note-form" class="workspace-form"><label>Title<input name="title" required maxlength="180"></label><label>Note<textarea name="body" rows="3" required maxlength="20000"></textarea></label><button class="save">Save note</button></form>
+    <div id="workspace-notes" class="workspace-items"></div>
+  </section>
+  <section data-section="routines" hidden>
+    <form id="reminder-form" class="workspace-form"><label>Reminder<input name="goal" required maxlength="180"></label><label>When<input name="when" type="datetime-local" required></label><button class="save">Set reminder</button></form>
+    <form id="routine-form" class="workspace-form"><label>Daily briefing time<input name="time" type="time" required></label><button class="save">Enable daily briefing</button></form>
+    <div id="routines-list" class="workspace-items"></div>
+    <button type="button" id="routine-notify" class="secondary" aria-pressed="false">Enable browser notifications</button>
+  </section>
+  <section data-section="memory" hidden>
+    <form id="memory-form" class="workspace-form"><label>Preference to remember<input name="body" required maxlength="1000" placeholder="Keep briefings concise"></label><button class="save">Remember</button></form>
+    <div id="memory-list" class="workspace-items"></div>
+  </section>
+  <p id="workspace-feedback" role="status"></p>
+</dialog>
+<dialog id="workspace-editor" class="workspace-dialog" aria-labelledby="workspace-edit-title">
+  <button type="button" class="icon close" data-close="workspace-editor" aria-label="Close workspace editor">×</button>
+  <h2 id="workspace-edit-title">Edit workspace item</h2>
+  <form id="workspace-edit-form">
+    <label id="workspace-edit-name-row">Title<input id="workspace-edit-name" maxlength="180"></label>
+    <label id="workspace-edit-body-row">Text<textarea id="workspace-edit-body" rows="4" maxlength="20000"></textarea></label>
+    <div class="field-row"><label id="workspace-edit-day-row">Date<input id="workspace-edit-day" type="date"></label><label id="workspace-edit-time-row">Time<input id="workspace-edit-time" type="time"></label></div>
+    <button type="submit" class="save">Save changes</button>
+  </form>
+  <p id="workspace-edit-feedback" role="status"></p>
+</dialog>
+<dialog id="studio-dialog" class="workspace-dialog">
+  <button type="button" class="icon close" data-close="studio-dialog" aria-label="Close code studio">×</button>
+  <h2>Code studio</h2>
+  <p>Open a JavaScript file, review proposed changes, and run it in an isolated browser worker.</p>
+  <div class="studio-file-row"><span id="studio-name">scratch.js</span><div><button type="button" class="secondary" id="studio-import">Open JS file</button><button type="button" class="secondary" id="studio-export">Download</button></div></div>
+  <input id="studio-file" type="file" accept=".js,.mjs,.cjs,text/javascript" hidden>
+  <label>JavaScript<textarea id="studio-code" class="studio-editor" rows="9" spellcheck="false"></textarea></label>
+  <label>Change to propose<input id="studio-request" maxlength="1000" placeholder="Add a test for an empty input"></label>
+  <div class="settings-actions"><button type="button" class="save" id="studio-run">Run code</button><button type="button" class="secondary" id="studio-propose">Propose change</button></div>
+  <pre id="studio-output" aria-live="polite" hidden></pre>
+  <div id="studio-proposal" hidden><h3>Proposed change</h3><pre id="studio-diff"></pre><div class="settings-actions"><button type="button" class="save" id="studio-apply">Apply change</button><button type="button" class="secondary" id="studio-discard">Discard</button></div></div>
+  <iframe id="studio-frame" src="/runner.html" sandbox="allow-scripts" title="Isolated code runner" hidden></iframe>
+</dialog>
+<dialog id="preferences"><form id="config">
+  <button type="button" id="close" class="icon close" aria-label="Close settings">×</button>
+  <h2>Settings</h2>
+  <button type="button" class="secondary" id="settings-profile">Profile &amp; privacy</button>
+  <p>Choose the model Zoro uses for chat and voice.</p>
+  <fieldset class="provider-options">
+    <legend>Model provider</legend>
+    <label><input type="radio" name="provider" value="openai"><span>OpenAI</span></label>
+    <label><input type="radio" name="provider" value="ollama"><span>Ollama</span></label>
+    <label><input type="radio" name="provider" value="compatible"><span>Compatible API</span></label>
+  </fieldset>
+  <p id="provider-hint"></p>
+  <label id="key-label"><span id="key-title">OpenAI API key</span><input id="key" type="password" autocomplete="off" placeholder="sk-…"></label>
+  <label>Model<input id="model" list="model-options" required maxlength="200" autocomplete="off" placeholder="Model ID"></label>
+  <datalist id="model-options"></datalist>
+  <label class="tool-toggle" id="tools-label" hidden><input id="tools" type="checkbox"> Enable Agent note tools for this model</label>
+  <div class="settings-actions"><button class="save" type="submit">Save settings</button><button type="button" class="secondary" id="discover">Find models</button></div>
+  <div id="connection-result" role="status"></div>
+  <section class="wake-setting"><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label></section>
+  <section class="wake-setting"><button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Zoro”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
+  <details class="note-list"><summary>Agent notes</summary><div id="notes"></div></details>
+</form></dialog>
+</body></html>

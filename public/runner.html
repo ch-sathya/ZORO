@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<script>
+'use strict';
+let worker;
+let timer;
+let workerUrl;
+function reset() {
+  worker?.terminate();
+  worker = undefined;
+  clearTimeout(timer);
+  if (workerUrl) URL.revokeObjectURL(workerUrl);
+  workerUrl = undefined;
+}
+window.addEventListener('message', event => {
+  if (event.source !== parent || !['run', 'stop'].includes(event.data?.type)) return;
+  reset();
+  if (event.data.type === 'stop') return;
+  const { id, code } = event.data;
+  const source = `
+    self.onmessage = async ({ data }) => {
+      const lines = [];
+      const emit = (...values) => {
+        if (lines.length >= 100) return;
+        lines.push(values.map(value => {
+          try { return typeof value === 'string' ? value : JSON.stringify(value) ?? String(value); }
+          catch { return String(value); }
+        }).join(' ').slice(0, 1500));
+      };
+      try {
+        const console = { log: emit, info: emit, warn: emit, error: emit,
+          assert(ok, ...args) { if (!ok) throw new Error('Assertion failed' + (args.length ? ': ' + args.join(' ') : '')); } };
+        const execute = Object.getPrototypeOf(async function () {}).constructor;
+        await new execute('console', '"use strict";\\n' + data)(console);
+        self.postMessage(lines.join('\\n') || 'Finished with no console output.');
+      } catch (error) {
+        self.postMessage([...lines, error.toString()].join('\\n'));
+      }
+    };
+  `;
+  workerUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  const finish = text => {
+    reset();
+    parent.postMessage({ type: 'result', id, text }, event.origin);
+  };
+  try {
+    worker = new Worker(workerUrl);
+    worker.onmessage = ({ data }) => finish(String(data));
+    worker.onerror = () => finish('The isolated worker could not start.');
+    timer = setTimeout(() => finish('Stopped after 3 seconds.'), 3000);
+    worker.postMessage(code);
+  } catch (error) {
+    reset();
+    parent.postMessage({ type: 'result', id, text: error.message }, event.origin);
+  }
+});
+</script>

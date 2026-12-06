@@ -1,0 +1,1085 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const read = (store, key, fallback) => {
+  try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+const conversations = read(localStorage, 'zoro.conversations', []);
+const notes = read(localStorage, 'zoro.notes', []);
+let profile = read(localStorage, 'zoro.profile', {});
+let privacy = { history: true, memory: true, ...read(localStorage, 'zoro.privacy', {}) };
+const stored = read(sessionStorage, 'zoro.prefs', {});
+const prefs = stored.profiles ? stored : {
+  ...(stored.key || stored.model ? { provider: 'openai' } : {}),
+  profiles: { openai: stored },
+};
+const providerNames = { openai: 'OpenAI', ollama: 'Ollama', compatible: 'Compatible API' };
+const providerHints = {
+  openai: 'Use an OpenAI API key. Keys entered here stay in this tab session.',
+  ollama: 'Reads models from the Ollama server reachable by Zoro. Start Ollama and pull a model first.',
+  compatible: 'Use an OpenAI-compatible endpoint such as LM Studio, llama.cpp, or vLLM. Zoro’s server sets the API base URL.',
+};
+let active = conversations.find(chat => chat.id === sessionStorage.getItem('zoro.active'));
+let attached = null;
+let attachmentRequest;
+let transcriptRequest;
+let pending = null;
+let replyController;
+let selectedChat;
+let error = null;
+let server = {};
+let voiceEnabled = false;
+let recognition;
+let recording = false;
+let transcribing = false;
+let speaking = false;
+let workingOnTask = false;
+let wakeArmed = false;
+let wakeTimer;
+let wakeSession = false;
+let speechTurn = 0;
+
+function updateOrb() {
+  const workspace = window.zoroWorkspace;
+  const [phase, label] = speaking ? ['speaking', 'Speaking']
+    : transcribing ? ['working', 'Transcribing']
+    : recognition && !pending && !wakeSession ? ['listening', recording ? 'Recording' : 'Listening']
+    : workspace?.needsApproval() ? ['approval', 'Awaiting approval']
+    : workingOnTask || workspace?.hasWork() ? ['working', 'Working']
+    : pending ? ['planning', 'Planning']
+    : wakeArmed ? ['standby', 'Wake word on'] : ['standby', ''];
+  document.body.dataset.phase = phase;
+  $('orb-status').textContent = label;
+  $('orb-status').hidden = !label;
+}
+const prompt = $('prompt');
+const feedback = $('feedback');
+const thread = $('thread');
+const fallback = feedback.textContent;
+const chatDrafts = new Map();
+
+function svg(name) {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(icon.namespaceURI, 'use');
+  use.setAttribute('href', '#' + name);
+  icon.append(use);
+  return icon;
+}
+
+function announce(message = fallback) { feedback.textContent = message; }
+function updateSendState() {
+  document.querySelector('.send').disabled = Boolean(pending || attachmentRequest);
+}
+function clearAttachment() {
+  attachmentRequest?.abort();
+  attachmentRequest = undefined;
+  setAttachment(null);
+  updateSendState();
+}
+function leaveChat() {
+  if (voiceEnabled || recognition || speaking) stopVoice();
+  clearAttachment();
+}
+function persist() {
+  localStorage.setItem('zoro.conversations', JSON.stringify(conversations.filter(chat => !chat.temporary)));
+  if (active && !active.temporary) sessionStorage.setItem('zoro.active', active.id);
+  else sessionStorage.removeItem('zoro.active');
+}
+window.addEventListener('storage', event => {
+  if (event.storageArea !== localStorage) return;
+  if (event.key === 'zoro.profile') {
+    profile = read(localStorage, 'zoro.profile', {});
+    renderProfile();
+    return;
+  }
+  if (event.key === 'zoro.privacy') {
+    privacy = { history: true, memory: true, ...read(localStorage, 'zoro.privacy', {}) };
+    return;
+  }
+  if (event.key !== 'zoro.conversations') return;
+  const previous = active;
+  const incoming = [...conversations.filter(chat => chat.temporary), ...read(localStorage, 'zoro.conversations', [])];
+  const storedPending = pending && incoming.find(chat => chat.id === pending.id);
+  if (pending && !storedPending) stopResponse();
+  if (storedPending) {
+    pending.title = storedPending.title;
+    pending.pinned = storedPending.pinned;
+  }
+  conversations.splice(0, conversations.length, ...incoming.map(chat => chat.id === pending?.id ? pending : chat));
+  active = conversations.find(chat => chat.id === previous?.id);
+  if (selectedChat) {
+    selectedChat = conversations.find(chat => chat.id === selectedChat.id);
+    if (!selectedChat) $('chat-dialog').close();
+  }
+  if (previous && !active) {
+    leaveChat();
+    prompt.value = '';
+    resize();
+    chatDrafts.delete(previous.id);
+    sessionStorage.removeItem('zoro.active');
+  }
+  render();
+});
+function resize() {
+  prompt.style.height = 'auto';
+  prompt.style.height = Math.min(prompt.scrollHeight, 130) + 'px';
+}
+function control(text, action, className = 'copy') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = text;
+  button.onclick = action;
+  return button;
+}
+function copyText(text, button) {
+  if (!navigator.clipboard) return announce('Clipboard access is unavailable.');
+  navigator.clipboard.writeText(text).then(() => {
+    button.textContent = 'Copied';
+  }).catch(() => announce('Clipboard access is unavailable.'));
+}
+
+function openChatOptions(chat) {
+  selectedChat = chat;
+  $('chat-name').value = chat.title;
+  $('chat-pin').textContent = chat.pinned ? 'Unpin chat' : 'Pin chat';
+  $('chat-dialog').showModal();
+}
+$('thread-options').onclick = () => openChatOptions(active);
+$('chat-dialog-close').onclick = () => $('chat-dialog').close();
+$('chat-rename').onsubmit = event => {
+  event.preventDefault();
+  const value = $('chat-name').value.trim();
+  if (!selectedChat || !value) return;
+  selectedChat.title = value;
+  persist();
+  render();
+  $('chat-dialog').close();
+};
+$('chat-pin').onclick = () => {
+  if (!selectedChat) return;
+  selectedChat.pinned = !selectedChat.pinned;
+  persist();
+  render();
+  $('chat-dialog').close();
+};
+$('chat-export').onclick = () => {
+  if (!selectedChat) return;
+  const body = '# ' + selectedChat.title + '\n\n' + selectedChat.messages.map(item =>
+    '## ' + (item.role === 'user' ? 'You' : 'Zoro') + '\n\n' + (item.display ?? item.content)).join('\n\n');
+  const url = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = selectedChat.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 60) + '.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+};
+let undoChat;
+let undoTimer;
+function dismissUndo() {
+  clearTimeout(undoTimer);
+  undoChat = undefined;
+  $('chat-toast').hidden = true;
+}
+$('chat-delete').onclick = () => {
+  const index = conversations.indexOf(selectedChat);
+  if (index < 0) return;
+  const chat = selectedChat;
+  if (pending === chat) stopResponse();
+  if (error?.chat === chat) error = null;
+  conversations.splice(index, 1);
+  chatDrafts.delete(chat.id);
+  const wasActive = active === chat;
+  selectedChat = undefined;
+  $('chat-dialog').close();
+  if (wasActive) newChat();
+  else { persist(); render(); }
+
+  dismissUndo();
+  undoChat = { chat, index, wasActive };
+  $('chat-toast-message').textContent = 'Chat deleted.';
+  $('chat-toast').hidden = false;
+  undoTimer = setTimeout(dismissUndo, 12000);
+};
+$('chat-undo').onclick = () => {
+  if (!undoChat) return;
+  const { chat, index, wasActive } = undoChat;
+  if (!conversations.some(item => item.id === chat.id)) conversations.splice(index, 0, chat);
+  if (wasActive && !active) active = chat;
+  persist();
+  render();
+  dismissUndo();
+  announce('Chat restored.');
+};
+
+function renderProfile() {
+  const name = profile.name || 'You';
+  $('profile-name').textContent = name;
+  $('profile-workspace').textContent = profile.workspace || 'Personal workspace';
+  $('profile-avatar').textContent = [...name][0].toUpperCase();
+}
+function openProfile() {
+  if (voiceEnabled || recognition || speaking) stopVoice();
+  $('profile-edit-name').value = profile.name || '';
+  $('profile-edit-workspace').value = profile.workspace || '';
+  $('privacy-history').checked = privacy.history;
+  $('privacy-memory').checked = privacy.memory;
+  $('privacy-docs').checked = window.zoroLibrary?.enabled() ?? true;
+  $('profile-feedback').textContent = '';
+  $('profile-dialog').showModal();
+}
+$('profile-open').onclick = openProfile;
+$('settings-profile').onclick = () => { $('preferences').close(); openProfile(); };
+$('profile-form').onsubmit = event => {
+  event.preventDefault();
+  profile = { name: $('profile-edit-name').value.trim(), workspace: $('profile-edit-workspace').value.trim() };
+  privacy = { history: $('privacy-history').checked, memory: $('privacy-memory').checked };
+  localStorage.setItem('zoro.profile', JSON.stringify(profile));
+  localStorage.setItem('zoro.privacy', JSON.stringify(privacy));
+  window.zoroLibrary?.setEnabled($('privacy-docs').checked);
+  renderProfile();
+  $('profile-feedback').textContent = 'Profile and privacy settings saved.';
+};
+$('profile-export').onclick = () => {
+  const data = { profile, privacy: { ...privacy, documentRetrieval: window.zoroLibrary?.enabled() ?? true },
+    chats: conversations.filter(chat => !chat.temporary) };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'zoro-profile-and-chats.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  $('profile-feedback').textContent = 'Exported your profile, privacy preferences, and saved chats.';
+};
+renderProfile();
+
+function writableChat(chat) {
+  if (privacy.history || chat.temporary) return chat;
+  const temporary = { ...chat, id: crypto.randomUUID(), messages: chat.messages.map(message => ({ ...message })), temporary: true, pinned: false };
+  conversations.unshift(temporary);
+  if (active === chat) active = temporary;
+  return temporary;
+}
+$('chat-search').oninput = () => render(false);
+
+let editingTurn;
+function openEdit(chat, message) {
+  let text = message.text ?? message.display ?? message.content;
+  let attachment = message.attachment;
+  if (!attachment && message.text === undefined) {
+    const marker = text.lastIndexOf('Attached · ');
+    if (marker >= 0) {
+      const name = text.slice(marker + 'Attached · '.length);
+      const separator = '\n\nReference file ' + name + ':\n';
+      const start = message.content.indexOf(separator);
+      if (start >= 0) {
+        attachment = { name, content: message.content.slice(start + separator.length) };
+        text = text.slice(0, marker).trimEnd();
+      }
+    }
+  }
+  editingTurn = { chat, message, attachment };
+  $('edit-message').value = text;
+  $('edit-dialog').showModal();
+}
+$('edit-cancel').onclick = () => $('edit-dialog').close();
+$('edit-form').onsubmit = event => {
+  event.preventDefault();
+  if (!editingTurn || pending) return;
+  const { chat: originalChat, message, attachment } = editingTurn;
+  if (!conversations.includes(originalChat)) return;
+  const value = $('edit-message').value.trim();
+  if (!value) return;
+  const index = originalChat.messages.indexOf(message);
+  if (index < 0) return;
+  const mode = message.mode || $('mode').value;
+  const chat = writableChat(originalChat);
+  chat.messages.splice(index, chat.messages.length - index, buildMessage(value, attachment, mode));
+  $('edit-dialog').close();
+  persist();
+  requestReply(chat, mode);
+};
+function retryLast(chat) {
+  if (pending) return;
+  const user = chat.messages.findLast(item => item.role === 'user');
+  if (!user) return;
+  chat = writableChat(chat);
+  if (chat.messages.at(-1)?.role === 'assistant') chat.messages.pop();
+  persist();
+  requestReply(chat, user.mode || $('mode').value);
+}
+
+function addMessage(role, value, source, message) {
+  const article = document.createElement('article');
+  article.className = role;
+  if (role === 'assistant') {
+    const title = document.createElement('strong');
+    title.className = 'reply-heading';
+    title.textContent = 'ZORO';
+    if (source) {
+      const model = document.createElement('small');
+      model.textContent = source;
+      title.append(model);
+    }
+    article.append(title);
+  }
+  if (role === 'assistant' && window.zoroMarkdown) window.zoroMarkdown.render(article, value, control, copyText);
+  else {
+    const span = document.createElement('span');
+    span.textContent = value;
+    article.append(span);
+  }
+  if (message) {
+    const chat = active;
+    if (message.contextReduced) {
+      const context = document.createElement('small');
+      context.className = 'context-note';
+      context.textContent = 'Some chat history or attachment text was omitted to fit this model.';
+      article.append(context);
+    }
+    if (message.sources?.length) window.zoroLibrary?.renderSources(article, message.sources);
+    const actions = document.createElement('div');
+    actions.className = 'message-actions';
+    if (role === 'assistant') {
+      actions.append(control('Copy reply', event => copyText(value, event.currentTarget)));
+      if (server.speech?.synthesize || window.speechSynthesis) actions.append(control('Read aloud', () => {
+        if (voiceEnabled || recognition) return announce('End voice input before reading this reply aloud.');
+        speak(value);
+      }));
+      if (window.zoroWorkspace) actions.append(control('Save note', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          await window.zoroWorkspace.saveReply(value, 'Reply · ' + chat.title);
+          button.textContent = 'Saved';
+        } catch (error) {
+          announce(error.message);
+          button.disabled = false;
+        }
+      }));
+      if (!pending && message === chat.messages.at(-1)) actions.append(control('Retry reply', () => retryLast(chat)));
+    } else if (!pending && message === chat.messages.findLast(item => item.role === 'user')) {
+      actions.append(control('Edit message', () => openEdit(chat, message)));
+    }
+    if (actions.children.length) article.append(actions);
+  }
+
+  thread.append(article);
+}
+function render(scroll = true) {
+  $('welcome').hidden = Boolean(active);
+  thread.hidden = !active;
+  $('thread-bar').hidden = !active;
+  $('thread-title').textContent = active ? active.title + (active.temporary ? ' · Temporary' : '') : '';
+  $('recent').replaceChildren();
+  const term = $('chat-search').value.trim().toLowerCase();
+  const visible = conversations.filter(chat => !term || chat.title.toLowerCase().includes(term) ||
+    chat.messages.some(message => (message.display ?? message.content).toLowerCase().includes(term)))
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  if (!visible.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = term ? 'No matching conversations' : 'No conversations yet';
+    $('recent').append(empty);
+  }
+  for (const chat of visible) {
+    const row = document.createElement('div');
+    row.className = 'chat-row' + (chat === active ? ' active' : '');
+    const button = document.createElement('button');
+    button.className = 'history';
+    const title = document.createElement('span');
+    title.textContent = chat.title;
+    button.append(svg('chat'), title);
+    button.onclick = () => {
+      if (chat !== active) {
+        if (active) chatDrafts.set(active.id, prompt.value);
+        leaveChat();
+        active = chat;
+        prompt.value = chatDrafts.get(chat.id) || '';
+        resize();
+      }
+      if (window.matchMedia('(max-width: 770px)').matches) document.body.classList.add('collapsed');
+      persist();
+      render();
+    };
+    const options = control(chat.pinned ? '◆' : '•••', () => openChatOptions(chat), 'chat-options');
+    options.setAttribute('aria-label', 'Options for ' + chat.title);
+    row.append(button, options);
+    $('recent').append(row);
+  }
+  if (!scroll) return;
+  thread.replaceChildren();
+  if (active) {
+    for (const message of active.messages) addMessage(message.role, message.display ?? message.content, message.source, message);
+    if (pending === active) addMessage('assistant', 'Working on it…');
+    if (!pending && active.messages.at(-1)?.role === 'user') {
+      if (error?.chat === active) addMessage('error', error.message);
+      const retry = document.createElement('button');
+      retry.className = 'copy';
+      retry.textContent = 'Retry';
+      const chat = active;
+      const message = chat.messages.at(-1);
+      retry.onclick = () => requestReply(writableChat(chat), error?.chat === chat ? error.mode : message.mode || $('mode').value);
+      thread.append(retry);
+    }
+    thread.scrollTop = thread.scrollHeight;
+  }
+  updateSendState();
+  $('stop-response').hidden = !pending || workingOnTask;
+  updateOrb();
+}
+
+function activeProvider() {
+  return prefs.provider || server.defaultProvider || 'openai';
+}
+function providerRequest() {
+  const provider = activeProvider();
+  return { ...prefs.profiles[provider], provider, model: prefs.profiles[provider]?.model || server.providers?.[provider]?.model || '' };
+}
+function canChat() {
+  const { provider, key, model } = providerRequest();
+  return provider === 'openai' ? Boolean(key || server.configured) : Boolean(model);
+}
+function updateStatus() {
+  const { provider, model } = providerRequest();
+  const ready = canChat();
+  $('status').classList.toggle('live', ready);
+  $('status').querySelector('span').textContent = ready ? providerNames[provider] : 'Connect AI';
+  $('status').title = ready ? (model || 'gpt-4.1-mini') : 'Configure a model';
+  $('runtime').hidden = !ready;
+  $('runtime').textContent = model || 'gpt-4.1-mini';
+  const inputEngine = server.speech?.transcribe ? 'English transcription runs on the Zoro server.' : 'Transcription uses your browser.';
+  const outputEngine = server.speech?.voice ? ' Playback voice: ' + server.speech.voice + '.' : ' Playback uses your browser voice.';
+  $('voice-engine').textContent = inputEngine + outputEngine;
+  $('voice-file').disabled = !server.speech?.transcribe;
+}
+const statusReady = fetch('/api/status', { signal: AbortSignal.timeout(7000) }).then(response => {
+  if (!response.ok) throw new Error('Could not load app settings.');
+  return response.json();
+}).then(data => {
+  server = data;
+  updateStatus();
+}).catch(updateStatus);
+updateStatus();
+
+let drafts;
+let editingProvider;
+function formProfile() {
+  return { key: $('key').value.trim(), model: $('model').value.trim(), tools: $('tools').checked };
+}
+function showProvider(provider) {
+  editingProvider = provider;
+  const profile = drafts[provider] || {};
+  $('provider-hint').textContent = providerHints[provider];
+  $('key-label').hidden = provider === 'ollama';
+  $('key-title').textContent = provider === 'openai' ? 'OpenAI API key' : 'API key (optional)';
+  $('key').placeholder = provider === 'openai' ? 'sk-…' : 'Enter API key';
+  $('key').value = profile.key || '';
+  $('model').value = profile.model || server.providers?.[provider]?.model || '';
+  $('model').placeholder = provider === 'ollama' ? 'Find an installed model' : 'Enter the model ID';
+  $('tools-label').hidden = provider === 'openai';
+  $('tools').checked = Boolean(profile.tools);
+  $('model-options').replaceChildren();
+  $('connection-result').textContent = '';
+}
+function settings() {
+  if (voiceEnabled || recognition || speaking) stopVoice();
+  drafts = { ...prefs.profiles };
+  const provider = activeProvider();
+  $('config').elements.provider.value = provider;
+  showProvider(provider);
+  $('notes').replaceChildren();
+  if (!notes.length) $('notes').textContent = 'Saved notes will appear here.';
+  for (const note of notes) {
+    const item = document.createElement('details');
+    const title = document.createElement('summary');
+    title.textContent = note.title;
+    const body = document.createElement('pre');
+    body.textContent = note.body;
+    item.append(title, body);
+    $('notes').append(item);
+  }
+  $('preferences').showModal();
+}
+$('settings').onclick = $('status').onclick = settings;
+$('close').onclick = () => $('preferences').close();
+$('config').onchange = event => {
+  if (event.target.name !== 'provider') return;
+  drafts[editingProvider] = formProfile();
+  showProvider(event.target.value);
+};
+$('discover').onclick = async () => {
+  const provider = editingProvider;
+  const currentDrafts = drafts;
+  $('discover').disabled = true;
+  $('connection-result').textContent = 'Checking the model server…';
+  try {
+    const response = await fetch('/api/models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider, key: formProfile().key }),
+    });
+    const result = await response.json();
+    if (provider !== editingProvider || currentDrafts !== drafts || !$('preferences').open) return;
+    if (!response.ok) throw new Error(result.error);
+    $('model-options').replaceChildren(...result.models.map(model => {
+      const option = document.createElement('option');
+      option.value = model;
+      return option;
+    }));
+    if (!$('model').value && result.models.length) $('model').value = result.models[0];
+    $('connection-result').textContent = result.models.length
+      ? 'Model server connected. Type in the model field to see available IDs.'
+      : 'Model server connected. No installed models were returned.';
+  } catch (error) {
+    if (provider === editingProvider && currentDrafts === drafts) $('connection-result').textContent = error.message;
+  } finally {
+    $('discover').disabled = false;
+  }
+};
+$('config').onsubmit = event => {
+  event.preventDefault();
+  drafts[editingProvider] = formProfile();
+  prefs.provider = editingProvider;
+  prefs.profiles = drafts;
+  sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
+  updateStatus();
+  $('preferences').close();
+};
+function setAttachment(value) {
+  attached = value;
+  const area = $('attachment');
+  area.hidden = !value;
+  area.replaceChildren();
+  if (!value) return;
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'icon';
+  remove.textContent = '×';
+  remove.setAttribute('aria-label', 'Remove attachment');
+  remove.onclick = () => setAttachment(null);
+  area.append(value.name, remove);
+}
+$('attach').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const [file] = $('file').files;
+  $('file').value = '';
+  if (!file) return;
+  clearAttachment();
+  const controller = new AbortController();
+  attachmentRequest = controller;
+  updateSendState();
+  try {
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      if (file.size > 8_000_000) return announce('Choose a PDF under 8 MB.');
+      announce('Extracting PDF text…');
+      const response = await fetch('/api/pdf', {
+        method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file, signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (controller.signal.aborted) return;
+      setAttachment({ name: file.name, content: result.text });
+      announce(result.truncated ? 'PDF attached. Text limited to 48,000 characters.' : 'PDF attached. Text extracted from up to 20 pages.');
+      return;
+    }
+    if (file.size > 64_000) return announce('Choose a text file under 64 KB.');
+    const content = await file.text();
+    if (controller.signal.aborted) return;
+    if (content.includes('\0') || content.includes('\uFFFD')) return announce('Choose a UTF-8 text file or a searchable PDF.');
+    setAttachment({ name: file.name, content });
+    announce();
+  } catch (error) {
+    if (!controller.signal.aborted) announce(error.message || 'Could not read that file.');
+  } finally {
+    if (attachmentRequest === controller) {
+      attachmentRequest = undefined;
+      updateSendState();
+    }
+  }
+};
+
+function stopResponse() {
+  replyController?.abort();
+  announce('Response stopped.');
+}
+$('stop-response').onclick = stopResponse;
+
+async function requestReply(chat, mode) {
+  if (pending) return;
+  const latest = chat.messages.at(-1);
+  const workflow = window.zoroWorkspace?.workflow(latest?.display ?? latest?.content ?? '', mode);
+  pending = chat;
+  const controller = new AbortController();
+  replyController = controller;
+  workingOnTask = Boolean(workflow);
+  if (recording || transcribing) { recognition?.abort(); clearRecording(); }
+  if (voiceEnabled) {
+    recognition?.abort();
+    announce('Zoro is thinking…');
+  }
+  error = null;
+  render();
+  try {
+    const messages = [];
+    let remaining = 130_000;
+    for (const item of chat.messages.slice(-24).reverse()) {
+      if (item.content.length > remaining) break;
+      messages.unshift({ role: item.role, content: item.content });
+      remaining -= item.content.length;
+    }
+    await statusReady;
+    controller.signal.throwIfAborted();
+    const modelConfig = providerRequest();
+    let result;
+    if (workflow) {
+      latest.taskId ||= crypto.randomUUID();
+      persist();
+      result = { reply: await window.zoroWorkspace.run(workflow, latest.taskId, controller.signal), notes: [] };
+    } else {
+      const response = await fetch('/api/chat', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages, mode, ...modelConfig, library: window.zoroLibrary?.enabled() === true, memory: privacy.memory }),
+      });
+      result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+    }
+    if (controller.signal.aborted || !conversations.includes(chat)) return;
+    chat.messages.push({
+      role: 'assistant', content: result.reply,
+      ...(result.sources?.length ? { sources: result.sources } : {}),
+      ...(result.contextReduced ? { contextReduced: true } : {}),
+      source: workflow ? 'Workspace' : modelConfig.model || providerNames[modelConfig.provider],
+    });
+    if (result.notes.length) {
+      notes.unshift(...result.notes);
+      localStorage.setItem('zoro.notes', JSON.stringify(notes));
+      window.zoroWorkspace?.importNotes().catch(() => {});
+      announce(result.notes.length === 1 ? 'Note saved in Settings.' : 'Notes saved in Settings.');
+    }
+    persist();
+    if (voiceEnabled && active === chat) speak(result.reply);
+  } catch (failure) {
+    if (voiceEnabled) stopVoice();
+    if (controller.signal.aborted && conversations.includes(chat)) error = { chat, mode, message: 'Response stopped.' };
+    else if (conversations.includes(chat)) error = { chat, mode, message: failure.message };
+  } finally {
+    pending = null;
+    replyController = undefined;
+    workingOnTask = false;
+    render();
+    if (voiceEnabled && !speaking && !recognition) listen(true);
+    else scheduleWake();
+  }
+}
+
+function buildMessage(text, attachment, mode) {
+  const display = attachment ? [text, 'Attached · ' + attachment.name].filter(Boolean).join('\n') : text;
+  const content = attachment ? text + '\n\nReference file ' + attachment.name + ':\n' + attachment.content : text;
+  return { role: 'user', content, display, text, attachment, mode };
+}
+
+$('compose').onsubmit = event => {
+  event.preventDefault();
+  const value = prompt.value.trim();
+  if ((!value && !attached) || pending || attachmentRequest) return;
+  if (value.length > 30_000) return announce('Keep your message under 30,000 characters.');
+  if (!active) {
+    active = { id: crypto.randomUUID(), title: (value || attached.name).slice(0, 55), messages: [], temporary: !privacy.history };
+    conversations.unshift(active);
+  } else active = writableChat(active);
+  const mode = $('mode').value;
+  active.messages.push(buildMessage(value, attached, mode));
+  persist();
+  prompt.value = '';
+  setAttachment(null);
+  resize();
+  announce();
+  requestReply(active, mode);
+};
+prompt.oninput = resize;
+prompt.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $('compose').requestSubmit();
+  }
+};
+for (const card of document.querySelectorAll('.cards button')) {
+  if (!card.dataset.mode) continue;
+  card.onclick = () => {
+    $('mode').value = card.dataset.mode;
+    prompt.value = card.dataset.prompt;
+    resize();
+    prompt.focus();
+    prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  };
+}
+function newChat() {
+  if (active && conversations.includes(active)) chatDrafts.set(active.id, prompt.value);
+  leaveChat();
+  active = null;
+  prompt.value = '';
+  $('mode').value = 'Auto';
+  announce();
+  resize();
+  persist();
+  render();
+  if (window.matchMedia('(max-width: 770px)').matches) document.body.classList.add('collapsed');
+  prompt.focus();
+}
+$('new').onclick = newChat;
+document.addEventListener('keydown', event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    newChat();
+  }
+});
+$('collapse').onclick = $('reopen').onclick = () => document.body.classList.toggle('collapsed');
+if (window.matchMedia('(max-width: 770px)').matches) document.body.classList.add('collapsed');
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function showVoiceState() {
+  for (const id of ['voice', 'orb']) $(id).setAttribute('aria-pressed', String(voiceEnabled));
+  $('voice').querySelector('span').textContent = voiceEnabled ? 'End voice' : 'Voice';
+  $('orb').setAttribute('aria-label', voiceEnabled ? 'End voice conversation' : 'Start voice conversation');
+}
+function stopVoice(message) {
+  voiceEnabled = false;
+  speaking = false;
+  recognition?.abort();
+  if (recording || transcribing) clearRecording();
+  speechTurn++;
+  window.zoroVoice.stopPlayback();
+  window.speechSynthesis?.cancel();
+  showVoiceState();
+  updateOrb();
+  scheduleWake();
+  announce(message);
+}
+function speak(reply) {
+  const text = reply.replace(/```[\s\S]*?```/g, 'I’ve included a code block in the chat.').replace(/[*#_`]/g, '');
+  const turn = ++speechTurn;
+  speaking = true;
+  announce('Zoro is speaking…');
+  updateOrb();
+  function stopSpeaking() {
+    if (turn !== speechTurn) return;
+    speaking = false;
+    updateOrb();
+    if (voiceEnabled && !pending && !recognition) listen(true);
+    else {
+      announce();
+      scheduleWake();
+    }
+  }
+  function browserSpeech() {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      stopSpeaking();
+      announce('Spoken playback is unavailable. You can read the reply in chat.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.slice(0, 4500));
+    utterance.lang = navigator.language;
+    utterance.onend = stopSpeaking;
+    utterance.onerror = () => {
+      if (turn !== speechTurn) return;
+      if (voiceEnabled) stopVoice('Could not play the reply. You can read it in chat.');
+      else stopSpeaking();
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+  if (!server.speech?.synthesize) return browserSpeech();
+  window.zoroVoice.play(text, $('voice-output'), () => announce('Press Play to hear Zoro’s reply.'))
+    .then(stopSpeaking).catch(() => { if (turn === speechTurn) browserSpeech(); });
+}
+
+function clearRecording() {
+  recording = false;
+  transcribing = false;
+  recognition = undefined;
+  $('voice-send').hidden = true;
+  $('orb').classList.remove('listening');
+  updateOrb();
+}
+function listenOnServer(conversation) {
+  recording = true;
+  recognition = window.zoroVoice.record({
+    started() {
+      $('voice-send').hidden = false;
+      $('orb').classList.add('listening');
+      announce('Speak now. Pause to send, or select Send audio.');
+      updateOrb();
+    },
+    converting() {
+      recording = false;
+      transcribing = true;
+      $('voice-send').hidden = true;
+      announce('Transcribing your audio…');
+      updateOrb();
+    },
+    complete(text) {
+      clearRecording();
+      prompt.value = [prompt.value.trim(), text].filter(Boolean).join(' ');
+      resize();
+      if (conversation && voiceEnabled) $('compose').requestSubmit();
+      else {
+        announce();
+        prompt.focus();
+      }
+    },
+    fail(message) {
+      clearRecording();
+      if (conversation && voiceEnabled) stopVoice(message);
+      else announce(message);
+    },
+  });
+  announce('Requesting microphone access…');
+  updateOrb();
+}
+$('voice-send').onclick = () => recognition?.stop();
+$('preferences').addEventListener('close', () => {
+  transcriptRequest?.abort();
+  transcriptRequest = undefined;
+  updateStatus();
+});
+$('voice-file').onchange = async event => {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+  transcriptRequest?.abort();
+  const controller = new AbortController();
+  transcriptRequest = controller;
+  $('voice-engine').textContent = 'Transcribing audio…';
+  try {
+    if (file.size > 3_000_000) throw new Error('Choose audio under 3 MB.');
+    const types = { wav: 'audio/wav', m4a: 'audio/mp4', mp4: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg' };
+    const type = types[file.name.split('.').at(-1).toLowerCase()] || file.type;
+    const text = await window.zoroVoice.transcribe(file.slice(0, file.size, type), controller.signal);
+    if (controller.signal.aborted) return;
+    prompt.value = [prompt.value.trim(), text].filter(Boolean).join(' ');
+    resize();
+    $('preferences').close();
+    prompt.focus();
+    announce('Audio transcribed. Review your message before sending.');
+  } catch (error) {
+    if (!controller.signal.aborted) $('voice-engine').textContent = error.message;
+  } finally {
+    if (transcriptRequest === controller) transcriptRequest = undefined;
+  }
+};
+
+function listen(conversation) {
+  if (recognition) return;
+  if (server.speech?.transcribe && !wakeArmed && window.zoroVoice.canRecord()) return listenOnServer(conversation);
+  if (!SpeechRecognition) return announce('Voice input is unavailable in this browser.');
+  const session = new SpeechRecognition();
+  recognition = session;
+  session.lang = navigator.language;
+  if (wakeArmed) session.processLocally = true;
+  session.onresult = event => {
+    if (conversation && !voiceEnabled) return;
+    prompt.value = [prompt.value.trim(), event.results[0][0].transcript].filter(Boolean).join(' ');
+    resize();
+    if (conversation) $('compose').requestSubmit();
+    else {
+      prompt.focus();
+      announce();
+    }
+  };
+  session.onerror = event => {
+    if (event.error === 'aborted') return;
+    const message = event.error === 'no-speech'
+      ? 'No speech detected. Select Voice to try again.'
+      : 'Voice input could not start. Check microphone access and browser support.';
+    if (conversation) stopVoice(message);
+    else announce(message);
+  };
+  session.onend = () => {
+    recognition = undefined;
+    $('orb').classList.remove('listening');
+    updateOrb();
+    if (voiceEnabled && !pending && !speaking) listen(true);
+    else {
+      if (feedback.textContent === 'Listening…') announce();
+      scheduleWake();
+    }
+  };
+  try {
+    session.start();
+    $('orb').classList.add('listening');
+    announce('Listening…');
+    updateOrb();
+  } catch {
+    recognition = undefined;
+    if (conversation) stopVoice('Voice input is unavailable.');
+    else announce('Voice input is unavailable.');
+  }
+}
+async function toggleVoice() {
+  if (voiceEnabled) return stopVoice();
+  await statusReady;
+  const canListen = (server.speech?.transcribe && window.zoroVoice.canRecord()) || SpeechRecognition;
+  if (!canListen) return announce('Live voice is unavailable in this browser. Open Settings to upload a recording.');
+  if (!server.speech?.synthesize && !window.speechSynthesis) return announce('Spoken playback is unavailable. Use the microphone to dictate.');
+  if (wakeSession) {
+    voiceEnabled = true;
+    showVoiceState();
+    recognition.abort();
+    return;
+  }
+  if (pending || recognition) return announce('Wait for the current turn or dictation to finish.');
+  voiceEnabled = true;
+  showVoiceState();
+  listen(true);
+}
+function scheduleWake() {
+  clearTimeout(wakeTimer);
+  if (!wakeArmed || voiceEnabled || pending || recognition || speaking) return;
+  wakeTimer = setTimeout(() => {
+    if (!wakeArmed || voiceEnabled || pending || recognition || speaking) return;
+    const session = new SpeechRecognition();
+    wakeSession = true;
+    recognition = session;
+    session.lang = navigator.language;
+    session.processLocally = true;
+    session.onresult = event => {
+      const words = event.results[0][0].transcript.trim();
+      const match = words.match(/^hey[, ]+zoro\b[,.! ]*(.*)$/i);
+      if (!match || !wakeArmed) return;
+      if ($('preferences').open) $('preferences').close();
+      voiceEnabled = true;
+      showVoiceState();
+      if (match[1]) {
+        prompt.value = match[1];
+        $('compose').requestSubmit();
+      }
+    };
+    session.onerror = event => {
+      if (!['aborted', 'no-speech'].includes(event.error)) disableWake('On-device listening stopped. Check microphone access.');
+    };
+    session.onend = () => {
+      recognition = undefined;
+      wakeSession = false;
+      if (voiceEnabled && !pending && !speaking) listen(true);
+      else scheduleWake();
+      updateOrb();
+    };
+    try { session.start(); }
+    catch { recognition = undefined; wakeSession = false; disableWake('On-device listening could not start.'); }
+    updateOrb();
+  }, 350);
+}
+function disableWake(message) {
+  wakeArmed = false;
+  clearTimeout(wakeTimer);
+  if (wakeSession) recognition?.abort();
+  $('wake').setAttribute('aria-pressed', 'false');
+  $('wake').textContent = 'Enable “Hey Zoro”';
+  $('wake-feedback').textContent = message || 'On-device wake word in supported browsers while this tab is open.';
+  updateOrb();
+}
+$('wake').onclick = async () => {
+  if (wakeArmed) return disableWake();
+  if (!SpeechRecognition?.available || !window.speechSynthesis || !('processLocally' in SpeechRecognition.prototype)) {
+    $('wake-feedback').textContent = 'This browser does not expose on-device speech recognition.';
+    return;
+  }
+  const options = { langs: [navigator.language], processLocally: true };
+  $('wake').disabled = true;
+  try {
+    const availability = await SpeechRecognition.available(options);
+    if (availability !== 'available') {
+      if (!['downloadable', 'downloading'].includes(availability) || !await SpeechRecognition.install(options)) {
+        $('wake-feedback').textContent = 'An on-device speech pack is unavailable for this language.';
+        return;
+      }
+    }
+    wakeArmed = true;
+    $('wake').setAttribute('aria-pressed', 'true');
+    $('wake').textContent = 'Disable “Hey Zoro”';
+    $('wake-feedback').textContent = 'Wake word enabled for this tab.';
+    scheduleWake();
+    updateOrb();
+  } catch {
+    $('wake-feedback').textContent = 'Could not enable on-device speech recognition.';
+  } finally {
+    $('wake').disabled = false;
+  }
+};
+function activateOrb() {
+  if (speaking) {
+    speechTurn++;
+    speaking = false;
+    window.zoroVoice.stopPlayback();
+    window.speechSynthesis?.cancel();
+    updateOrb();
+    if (voiceEnabled && !pending && !recognition) listen(true);
+    else scheduleWake();
+    return;
+  }
+  toggleVoice();
+}
+$('orb').onclick = $('mini-orb').onclick = activateOrb;
+$('voice').onclick = toggleVoice;
+$('mic-button').onclick = async () => {
+  if (voiceEnabled) return stopVoice();
+  if (recognition) return recognition.stop();
+  await statusReady;
+  if (!pending && !recognition && !voiceEnabled) listen(false);
+};
+render();
+
+const canvas = $('sphere');
+const ctx = canvas.getContext('2d');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const particles = Array.from({ length: 5400 }, (_, i) => {
+  const y = 1 - (i + .5) * 2 / 5400;
+  const ring = Math.sqrt(1 - y * y);
+  const angle = i * Math.PI * (3 - Math.sqrt(5));
+  return [Math.cos(angle) * ring, y, Math.sin(angle) * ring, Math.sin(i * 73.23) ** 2];
+});
+let orbFrame;
+function paint(time = 0) {
+  orbFrame = reducedMotion.matches ? undefined : requestAnimationFrame(paint);
+  if (!ctx || (orbFrame && (active || document.hidden))) return;
+  const phase = time * .00018;
+  const size = 134;
+  ctx.clearRect(0, 0, 360, 360);
+  const glow = ctx.createRadialGradient(178, 190, 60, 180, 180, 174);
+  glow.addColorStop(0, '#5d8cff30');
+  glow.addColorStop(.73, '#467cff62');
+  glow.addColorStop(1, '#467cff00');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 360, 360);
+  const core = ctx.createRadialGradient(126, 93, 9, 180, 180, size);
+  core.addColorStop(0, '#a4d9f9');
+  core.addColorStop(.44, '#3b6ea7');
+  core.addColorStop(.8, '#102344');
+  core.addColorStop(1, '#467dbe');
+  ctx.beginPath();
+  ctx.arc(180, 180, size, 0, Math.PI * 2);
+  ctx.fillStyle = core;
+  ctx.fill();
+  const cosine = Math.cos(phase);
+  const sine = Math.sin(phase);
+  for (const [x, y, z, grain] of particles) {
+    const nx = x * cosine - z * sine;
+    const nz = z * cosine + x * sine;
+    if (nz < 0) continue;
+    const ripple = Math.sin(9 * y + 4 * nx + phase * 2 + 2 * Math.sin(6 * nx - 3 * nz));
+    const radius = size + 3 * ripple;
+    const light = Math.max(0, -.34 * nx - .62 * y + .42 * nz);
+    const edge = (1 - nz) ** 2;
+    const alpha = Math.min(1, .08 + .46 * light + .42 * edge + grain * .38 + .15 * ripple);
+    ctx.fillStyle = 'rgba(' + (ripple > .32 ? '231,249,255,' : '118,188,255,') + alpha + ')';
+    const dot = .65 + grain * .85 + edge * .5;
+    ctx.fillRect(180 + nx * radius, 180 + y * radius, dot, dot);
+  }
+}
+reducedMotion.addEventListener('change', () => {
+  if (orbFrame) cancelAnimationFrame(orbFrame);
+  paint(performance.now());
+});
+paint();
