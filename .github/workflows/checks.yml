@@ -102,7 +102,7 @@ jobs:
           ZORO_SESSION_SECRET: fixture-not-a-deployment-secret-123
           ZORO_ORIGIN: https://localhost
         run: |
-          docker compose --profile search pull db ollama search
+          docker compose --profile search pull ollama search
           images="$(docker compose --profile search config --images | sort -u)"
           failed=0
           for image in $images; do

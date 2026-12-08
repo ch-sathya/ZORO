@@ -30,7 +30,10 @@ x-zoro: &zoro
 
 services:
   db:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.postgres
+    image: zoro-db:16
     environment:
       POSTGRES_DB: zoro
       POSTGRES_USER: zoro
