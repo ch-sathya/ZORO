@@ -278,6 +278,10 @@ async function route(request, response) {
     response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
     return response.end(await readFile(new URL('./public/sign-in.js', import.meta.url)));
   }
+  if (request.method === 'GET' && path === '/oni.svg') {
+    response.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+    return response.end(await readFile(new URL('./public/oni.svg', import.meta.url)));
+  }
   if (!(await authenticated(request))) {
     if (request.method === 'GET' && path === '/') {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });

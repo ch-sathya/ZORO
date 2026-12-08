@@ -9,7 +9,7 @@ RUN npm ci --omit=dev && npm cache clean --force \
     && /opt/piper/bin/pip install --no-cache-dir "setuptools==84.2.1" -r requirements-voice.txt
 COPY --chown=node:node account.mjs database.mjs events.mjs index-jobs.mjs integrations.mjs library.mjs \
     pdf.mjs providers.mjs server.mjs speech.mjs uploads.mjs worker.mjs workspace.mjs ./
-COPY --chown=node:node public/*.html public/*.css public/*.js ./public/
+COPY --chown=node:node public/*.html public/*.css public/*.js public/oni.svg ./public/
 COPY --chown=node:node scripts/hash-password.mjs scripts/import-legacy.mjs scripts/piper_voice.py ./scripts/
 RUN mkdir -p /var/zoro/uploads && chown -R node:node /var/zoro
 USER node
