@@ -32,7 +32,7 @@ Oni uses a pitch-black interface with transparent glass surfaces. Start a new ch
 | Saved chats, profile and preferences | Browser storage | PostgreSQL, synced across signed-in sessions |
 | Workspace records and document index | `data/zoro.sqlite` and `data/library.sqlite` | PostgreSQL |
 | Original library uploads | The local library indexes text | Private Docker upload volume, accessible through signed-in downloads |
-| Temporary chats and interactive provider keys | Tab memory and tab session storage, respectively | Tab memory and tab session storage, respectively |
+| Temporary chats | Tab memory | Tab memory |
 
 Use **Profile & privacy** to export chats and profile settings. The production backup covers PostgreSQL and the upload volume. Keep model files, local data, and environment secrets outside Git.
 
@@ -56,7 +56,7 @@ For LM Studio, the default compatible endpoint is `http://127.0.0.1:1234/v1`. Fo
 COMPATIBLE_BASE_URL=http://127.0.0.1:8080/v1 node server.mjs
 ```
 
-Select **Settings → Compatible API** and enter a model ID or use **Find models**. The server must implement `/chat/completions`. Model discovery additionally requires `/models`. For a provider that requires authentication, enter its API key in Settings or set `COMPATIBLE_API_KEY`.
+Select **Settings → Compatible API** and enter a model ID or use **Find models**. The server must implement `/chat/completions`. Model discovery additionally requires `/models`. For a provider that requires authentication, set `COMPATIBLE_API_KEY`.
 
 ## Server settings
 

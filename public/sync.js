@@ -23,13 +23,15 @@ window.zoroSync = (() => {
     return response.json();
   }
   function settings() {
-    return { profile, privacy, docs: window.zoroLibrary.enabled(), provider: prefs.provider,
+    return { profile, privacy, interface:interfacePrefs, docs: window.zoroLibrary.enabled(), provider: prefs.provider,
       profiles: Object.fromEntries(Object.entries(prefs.profiles).map(([id, entry]) => [id, { model: entry.model, tools: entry.tools }])),
       voice: voiceOptions.voice, speed: voiceOptions.speed, style: voiceOptions.style };
   }
   function apply(kind, value) {
     if (kind === 'settings') {
       if (!value.profile) return;
+      interfacePrefs = {...interfaceDefaults, ...value.interface};
+      applyInterface();
       profile = value.profile;
       privacy = value.privacy;
       prefs.provider = value.provider;
@@ -46,7 +48,7 @@ window.zoroSync = (() => {
     const selected = active;
     const temporary = conversations.filter(chat => chat.temporary);
     conversations.splice(0, conversations.length, ...temporary, ...value);
-    active = conversations.find(chat => chat.id === selected?.id);
+    active = conversations.find(chat => chat.id === (selected?.id || sessionStorage.getItem('zoro.active')));
     chatSignature = JSON.stringify(value);
     render();
     return true;

@@ -385,3 +385,25 @@ body:not(.collapsed) main>header #reopen{
   }
   body:not(.collapsed) main>header #reopen{transition-delay:0s,0s,0s,0s,var(--motion-fast)}
 }
+
+.history-heading{display:flex;align-items:center;justify-content:space-between;padding-inline:8px}
+.history-heading .section-label{margin:0}
+#archive-view[aria-pressed=true],.message-actions [aria-pressed=true]{background:var(--text);color:var(--bg)}
+#stream-progress{white-space:pre-wrap;overflow-wrap:anywhere}
+:root[data-theme=light]{color-scheme:light;--bg:#fafafa;--text:#181818;--muted:#494949;--frame:#fff;--line:#0003;--rim:#0005;--top:#fff;--pane-a:#00000009;--pane-b:#00000012;--inset:#eee;--rail:#f1f1f1;--shadow:#0001;--lift:#0002}
+[data-theme=light] :is(body,main,#sidebar,#activity,header,footer,dialog,.settings-content,.settings-nav,#compose,#thread,.settings-layout,.chat-row,.welcome-panel){background:var(--bg);color:var(--text)}
+[data-theme=light] :is(input,textarea,select,option,.user,.secondary,.status,.launcher-card,.settings-nav button,.copy,.formatted-code,.code-bar,pre){background:#eee;color:#171717}
+[data-theme=light] :is(label,p,small,h1,h2,h3,summary,.wordmark,.history,.reply-heading,.launcher-caption,#feedback,#welcome h1 span,.markdown-body){color:var(--text)}
+[data-motion=reduce] *,[data-motion=reduce] *::after,[data-motion=reduce] *::before{animation-duration:.01ms!important;transition-duration:.01ms!important}
+[data-font=serif] #thread article{font-family:Georgia,serif}
+[data-font=large] #thread article{font-size:1.2rem}
+#settings-interface label{display:grid;gap:.4rem;margin-block:1rem}
+.sidebar-tools a{text-decoration:none}
+.table-scroll{max-width:100%;overflow:auto}
+.markdown-body table{border-collapse:collapse}
+.markdown-body :is(th,td){border:1px solid var(--line);padding:.4em .7em;text-align:start}
+.token.keyword,.token.tag,.token.boolean{color:#cfacd8}
+.token.string,.token.attr-value{color:#a6c6a8}
+.token.comment{color:var(--muted);font-style:italic}
+[data-theme=light] :is(.token.keyword,.token.tag,.token.boolean){color:#713b74}
+[data-theme=light] :is(.token.string,.token.attr-value){color:#315d34}

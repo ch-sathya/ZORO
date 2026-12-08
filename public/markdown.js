@@ -1,11 +1,16 @@
 'use strict';
 
 window.zoroMarkdown = (() => {
-  const inlineToken = /\x60([^\x60]+)\x60|\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*([^*]+)\*/gi;
+  const inlineToken = /\x60([^\x60]+)\x60|\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*([^*]+)\*|\$([^$\n]+?)\$/gi;
   function inline(parent, text) {
     let start = 0;
     for (const match of text.matchAll(inlineToken)) {
       parent.append(text.slice(start, match.index));
+      if (match[6]) {
+        renderMath(parent, match[6], false);
+        start = match.index + match[0].length;
+        continue;
+      }
       const tag = match[1] ? 'code' : match[2] ? 'strong' : match[3] ? 'a' : 'em';
       const child = document.createElement(tag);
       child.textContent = match[1] ?? match[2] ?? match[3] ?? match[5];
@@ -20,6 +25,12 @@ window.zoroMarkdown = (() => {
     parent.append(text.slice(start));
   }
 
+  function renderMath(parent, expression, displayMode) {
+    const element = document.createElement(displayMode ? 'div' : 'span');
+    window.katex.render(expression, element, {output:'mathml', displayMode, throwOnError:false, trust:false});
+    parent.append(element);
+  }
+  const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
   function render(target, value, control, copyText) {
     const body = document.createElement('div');
     body.className = 'markdown-body';
@@ -28,6 +39,37 @@ window.zoroMarkdown = (() => {
     let groupType;
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
+      if (line.trimStart().startsWith('$$')) {
+        const parts = [line.trimStart().slice(2)];
+        while (!parts.at(-1).trimEnd().endsWith('$$') && index + 1 < lines.length) parts.push(lines[++index]);
+        renderMath(body, parts.join('\n').trimEnd().replace(/\$\$$/, ''), true);
+        group = undefined;
+        continue;
+      }
+      if (line.includes('|') && lines[index+1]?.includes('|') && cells(lines[index+1]).every(cell => /^:?-{3,}:?$/.test(cell))) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-scroll';
+        const table = document.createElement('table');
+        const headers = cells(line);
+        const header = table.createTHead().insertRow();
+        for (const title of headers) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          inline(th, title);
+          header.append(th);
+        }
+        const rows = table.createTBody();
+        index++;
+        while (lines[index+1]?.includes('|')) {
+          const values = cells(lines[++index]);
+          const row = rows.insertRow();
+          headers.forEach((_, column) => inline(row.insertCell(), values[column] || ''));
+        }
+        wrapper.append(table);
+        body.append(wrapper);
+        group = undefined;
+        continue;
+      }
       if (line.startsWith('```')) {
         group = undefined;
         const codeLines = [];
@@ -51,7 +93,13 @@ window.zoroMarkdown = (() => {
         }
         bar.append(label, actions);
         const pre = document.createElement('pre');
-        pre.textContent = code;
+        const content = document.createElement('code');
+        content.textContent = code;
+        if (Object.hasOwn(Prism.languages, language) && typeof Prism.languages[language] === 'object') {
+          content.className = 'language-' + language;
+          Prism.highlightElement(content);
+        }
+        pre.append(content);
         block.append(bar, pre);
         body.append(block);
         continue;

@@ -13,9 +13,28 @@ const prefs = stored.profiles ? stored : {
   ...(stored.key || stored.model ? { provider: 'openai' } : {}),
   profiles: { openai: stored },
 };
+// Migrate earlier tab preferences without retaining interactive provider credentials.
+delete prefs.key;
+for (const entry of Object.values(prefs.profiles)) delete entry.key;
+sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
+const interfaceDefaults = {theme:'dark', font:'sans', motion:'system', style:'', language:'', instructions:''};
+let interfacePrefs = {...interfaceDefaults, ...read(localStorage, 'oni.interface', {})};
+const lightDevice = matchMedia('(prefers-color-scheme: light)');
+function applyInterface() {
+  const root = document.documentElement;
+  root.dataset.theme = interfacePrefs.theme === 'system' ? (lightDevice.matches ? 'light' : 'dark') : interfacePrefs.theme;
+  root.dataset.font = interfacePrefs.font;
+  root.dataset.motion = interfacePrefs.motion;
+}
+function fillInterface(values) {
+  for (const key of Object.keys(interfaceDefaults)) $('pref-' + key).value = values[key];
+}
+lightDevice.addEventListener('change', applyInterface);
+applyInterface();
+$('pref-reset').onclick = () => fillInterface(interfaceDefaults);
 const providerNames = { openai: 'OpenAI', ollama: 'Ollama', compatible: 'Compatible API' };
 const providerHints = {
-  openai: 'Use an OpenAI API key. Keys entered here stay in this tab session.',
+  openai: 'Configure OPENAI_API_KEY on the Oni server.',
   ollama: 'Reads models from the Ollama server reachable by Oni. Start Ollama and pull a model first.',
   compatible: 'Use an OpenAI-compatible endpoint such as LM Studio, llama.cpp, or vLLM. Oni’s server sets the API base URL.',
 };
@@ -24,6 +43,8 @@ let attached = null;
 let attachmentRequest;
 let transcriptRequest;
 let pending = null;
+let streamedText = '';
+let archiveView = false;
 let replyController;
 let selectedChat;
 let error = null;
@@ -105,6 +126,7 @@ window.addEventListener('storage', event => {
   if (storedPending) {
     pending.title = storedPending.title;
     pending.pinned = storedPending.pinned;
+    pending.archived = storedPending.archived;
   }
   conversations.splice(0, conversations.length, ...incoming.map(chat => chat.id === pending?.id ? pending : chat));
   active = conversations.find(chat => chat.id === previous?.id);
@@ -144,6 +166,7 @@ function openChatOptions(chat) {
   selectedChat = chat;
   $('chat-name').value = chat.title;
   $('chat-pin').textContent = chat.pinned ? 'Unpin chat' : 'Pin chat';
+  $('chat-archive').textContent = chat.archived ? 'Restore chat' : 'Archive chat';
   $('chat-dialog').showModal();
 }
 $('thread-options').onclick = () => openChatOptions(active);
@@ -163,6 +186,18 @@ $('chat-pin').onclick = () => {
   persist();
   render();
   $('chat-dialog').close();
+};
+$('archive-view').onclick = () => {
+  archiveView = !archiveView;
+  $('archive-view').setAttribute('aria-pressed', String(archiveView));
+  render(false);
+};
+$('chat-archive').onclick = () => {
+  if (!selectedChat) return;
+  selectedChat.archived = !selectedChat.archived;
+  $('chat-dialog').close();
+  if (active === selectedChat && selectedChat.archived) newChat();
+  else { persist(); render(); }
 };
 $('chat-export').onclick = () => {
   if (!selectedChat) return;
@@ -352,8 +387,24 @@ function addMessage(role, value, source, message) {
     if (message.sources?.length) window.zoroLibrary?.renderSources(article, message.sources);
     const actions = document.createElement('div');
     actions.className = 'message-actions';
+    actions.append(control(role === 'assistant' ? 'Copy reply' : 'Copy message', event => copyText(value, event.currentTarget)));
+    if (navigator.share) actions.append(control('Share', async () => {
+      try { await navigator.share({ text: value }); }
+      catch (error) { if (error.name !== 'AbortError') announce('Sharing is unavailable. Use Copy instead.'); }
+    }));
     if (role === 'assistant') {
-      actions.append(control('Copy reply', event => copyText(value, event.currentTarget)));
+      for (const label of ['Like', 'Dislike']) {
+        const button = control(label, () => {
+          message.rating = message.rating === label ? undefined : label;
+          for (const option of actions.querySelectorAll('[data-rating]')) {
+            option.setAttribute('aria-pressed', String(option.dataset.rating === message.rating));
+          }
+          persist();
+        });
+        button.dataset.rating = label;
+        button.setAttribute('aria-pressed', String(message.rating === label));
+        actions.append(button);
+      }
       if (server.speech?.synthesize || window.speechSynthesis) actions.append(control('Read aloud', () => {
         if (voiceEnabled || recognition) return announce('End voice input before reading this reply aloud.');
         speak(value);
@@ -370,7 +421,7 @@ function addMessage(role, value, source, message) {
         }
       }));
       if (!pending && message === chat.messages.at(-1)) actions.append(control('Retry reply', () => retryLast(chat)));
-    } else if (!pending && message === chat.messages.findLast(item => item.role === 'user')) {
+    } else if (!pending) {
       actions.append(control('Edit message', () => openEdit(chat, message)));
     }
     if (actions.children.length) article.append(actions);
@@ -386,16 +437,28 @@ function render(scroll = true) {
   $('thread-title').textContent = active ? active.title + (active.temporary ? ' · Temporary' : '') : '';
   $('recent').replaceChildren();
   const term = $('chat-search').value.trim().toLowerCase();
-  const visible = conversations.filter(chat => !term || chat.title.toLowerCase().includes(term) ||
+  const visible = conversations.filter(chat => Boolean(chat.archived) === archiveView).filter(chat => !term || chat.title.toLowerCase().includes(term) ||
     chat.messages.some(message => (message.display ?? message.content).toLowerCase().includes(term)))
-    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.updatedAt || 0) - (a.updatedAt || 0));
   if (!visible.length) {
     const empty = document.createElement('p');
     empty.className = 'empty';
-    empty.textContent = term ? 'No matching conversations' : 'No conversations yet';
+    empty.textContent = term ? 'No matching conversations' : archiveView ? 'No archived conversations' : 'No conversations yet';
     $('recent').append(empty);
   }
+  let previousGroup;
+  const today = new Date().setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
   for (const chat of visible) {
+    const group = chat.pinned ? 'Pinned' : chat.updatedAt >= today ? 'Today' : chat.updatedAt >= yesterday ? 'Yesterday' : 'Earlier';
+    if (group !== previousGroup) {
+      const heading = document.createElement('div');
+      heading.className = 'section-label';
+      heading.textContent = group;
+      $('recent').append(heading);
+      previousGroup = group;
+    }
     const row = document.createElement('div');
     row.className = 'chat-row' + (chat === active ? ' active' : '');
     const button = document.createElement('button');
@@ -424,7 +487,13 @@ function render(scroll = true) {
   thread.replaceChildren();
   if (active) {
     for (const message of active.messages) addMessage(message.role, message.display ?? message.content, message.source, message);
-    if (pending === active) addMessage('assistant', 'Working on it…');
+    if (pending === active) {
+      const progress = document.createElement('article');
+      progress.className = 'assistant';
+      progress.id = 'stream-progress';
+      progress.textContent = streamedText || 'Working on it…';
+      thread.append(progress);
+    }
     if (!pending && active.messages.at(-1)?.role === 'user') {
       if (error?.chat === active) addMessage('error', error.message);
       const retry = document.createElement('button');
@@ -450,8 +519,8 @@ function providerRequest() {
   return { ...prefs.profiles[provider], provider, model: prefs.profiles[provider]?.model || server.providers?.[provider]?.model || '' };
 }
 function canChat() {
-  const { provider, key, model } = providerRequest();
-  return provider === 'openai' ? Boolean(key || server.configured) : Boolean(model);
+  const { provider, model } = providerRequest();
+  return provider === 'openai' ? Boolean(server.configured) : Boolean(model);
 }
 function updateStatus() {
   const { provider, model } = providerRequest();
@@ -489,16 +558,12 @@ updateStatus();
 let drafts;
 let editingProvider;
 function formProfile() {
-  return { key: $('key').value.trim(), model: $('model').value.trim(), tools: $('tools').checked };
+  return { model: $('model').value.trim(), tools: $('tools').checked };
 }
 function showProvider(provider) {
   editingProvider = provider;
   const profile = drafts[provider] || {};
   $('provider-hint').textContent = providerHints[provider];
-  $('key-label').hidden = provider === 'ollama';
-  $('key-title').textContent = provider === 'openai' ? 'OpenAI API key' : 'API key (optional)';
-  $('key').placeholder = provider === 'openai' ? 'sk-…' : 'Enter API key';
-  $('key').value = profile.key || '';
   $('model').value = profile.model || server.providers?.[provider]?.model || '';
   $('model').placeholder = provider === 'ollama' ? 'Find an installed model' : 'Enter the model ID';
   $('tools-label').hidden = provider === 'openai';
@@ -522,6 +587,8 @@ $('model').addEventListener('invalid', () => showSettingsPanel('settings-model')
 
 function settings() {
   if (voiceEnabled || recognition || speaking) stopVoice();
+  fillInterface(interfacePrefs);
+  updateStatus();
   drafts = { ...prefs.profiles };
   const provider = activeProvider();
   $('config').elements.provider.value = provider;
@@ -557,7 +624,7 @@ $('discover').onclick = async () => {
     const response = await fetch('/api/models', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider, key: formProfile().key }),
+      body: JSON.stringify({ provider }),
     });
     const result = await response.json();
     if (provider !== editingProvider || currentDrafts !== drafts || !$('preferences').open) return;
@@ -587,6 +654,9 @@ $('voice-speed').oninput = () => { $('voice-style').value = 'custom'; };
 $('config').onsubmit = async event => {
   event.preventDefault();
   drafts[editingProvider] = formProfile();
+  interfacePrefs = Object.fromEntries(Object.keys(interfaceDefaults).map(key => [key, $('pref-' + key).value]));
+  localStorage.setItem('oni.interface', JSON.stringify(interfacePrefs));
+  applyInterface();
   prefs.provider = editingProvider;
   prefs.profiles = drafts;
   sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
@@ -632,7 +702,20 @@ $('attach').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const [file] = $('file').files;
   $('file').value = '';
+  await attachFile(file);
+};
+$('compose').addEventListener('dragover', event => {
+  if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+});
+$('compose').addEventListener('drop', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  if (event.dataTransfer.files.length !== 1) return announce('Attach one file at a time.');
+  attachFile(event.dataTransfer.files[0]);
+});
+async function attachFile(file) {
   if (!file) return;
+  if (file.type.startsWith('image/')) return announce('This chat accepts text and searchable PDFs. Image input is unavailable.');
   clearAttachment();
   const controller = new AbortController();
   attachmentRequest = controller;
@@ -665,7 +748,7 @@ $('file').onchange = async () => {
       updateSendState();
     }
   }
-};
+}
 
 function stopResponse() {
   replyController?.abort();
@@ -691,7 +774,7 @@ async function readReplyStream(response, signal) {
   const clean = text => text.replace(/```[\s\S]*?```/g,'Code is in the chat.').replace(/[*#_`]/g,'').trim();
   function queue(text) {
     const content = clean(text).slice(0, Math.max(0,4500-spoken));
-    if (!content || !voiceEnabled) return;
+    if (!content || !voiceEnabled || !server.speech?.synthesize) return;
     spoken += content.length;
     chunks.push(content);
     wake?.();
@@ -724,6 +807,13 @@ async function readReplyStream(response, signal) {
         if (event.error) throw new Error(event.error);
         if (event.result) result=event.result;
         if (event.delta) {
+          streamedText += event.delta;
+          const progress = $('stream-progress');
+          if (pending === active && progress) {
+            const follow = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+            progress.textContent = streamedText;
+            if (follow) thread.scrollTop = thread.scrollHeight;
+          }
           piece += event.delta;
           const boundary = piece.search(/[.!?](?:\s|$)/);
           // Avoid reading an unfinished fenced code block as spoken text.
@@ -748,6 +838,7 @@ async function requestReply(chat, mode) {
   if (pending) return;
   const latest = chat.messages.at(-1);
   const workflow = window.zoroWorkspace?.workflow(latest?.display ?? latest?.content ?? '', mode);
+  streamedText = '';
   pending = chat;
   const controller = new AbortController();
   replyController = controller;
@@ -780,7 +871,7 @@ async function requestReply(chat, mode) {
       const response = await fetch('/api/chat', {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages, mode, ...modelConfig, library: window.zoroLibrary?.enabled() === true, memory: privacy.memory, stream:voiceEnabled && Boolean(server.speech?.synthesize), web:$('web-search').getAttribute('aria-pressed') === 'true' }),
+        body: JSON.stringify({ messages, mode, preferences: { style:interfacePrefs.style, language:interfacePrefs.language, instructions:interfacePrefs.instructions }, ...modelConfig, library: window.zoroLibrary?.enabled() === true, memory: privacy.memory, stream:true, web:$('web-search').getAttribute('aria-pressed') === 'true' }),
       });
       if (response.headers.get('content-type')?.includes('text/event-stream')) {
         const streamed = await readReplyStream(response,controller.signal);
@@ -838,6 +929,7 @@ $('compose').onsubmit = async event => {
     conversations.unshift(active);
   } else active = writableChat(active);
   const mode = $('mode').value;
+  active.updatedAt = Date.now();
   active.messages.push(buildMessage(value, attached, mode));
   persist();
   prompt.value = '';

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Oni AI Assistant</title><link rel="icon" type="image/svg+xml" href="/oni.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Oni AI Assistant</title><link rel="icon" type="image/svg+xml" href="/oni.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/math.js"></script><script defer data-manual src="/highlight.js"></script><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
 <body class="collapsed">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="documents" viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v11m7-9h5m-5 4h5m-5 4h3"/></symbol>
@@ -26,8 +26,9 @@
     <button class="settings" id="library-open"><svg><use href="#documents"/></svg> Documents</button>
     <button class="settings" id="workspace-open"><svg><use href="#target"/></svg> Workspace</button>
     <button class="settings" id="studio-open"><svg><use href="#code"/></svg> Code studio</button><button class="settings" id="settings"><svg><use href="#gear"/></svg> Settings</button>
+  <a class="settings" href="https://github.com/ch-sathya/ZORO#readme" target="_blank" rel="noopener noreferrer">Help &amp; setup</a>
   </nav>
-  <div class="section-label">CHATS</div><nav id="recent" aria-label="Recent conversations"></nav>
+  <div class="history-heading"><span class="section-label">Chats</span><button id="archive-view" type="button" class="copy" aria-pressed="false">Archive</button></div><nav id="recent" aria-label="Recent conversations"></nav>
   <div class="side-bottom">
     <button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
 </aside>
@@ -61,7 +62,7 @@
   <button type="button" id="chat-dialog-close" class="icon close" aria-label="Close chat options">×</button>
   <h2 id="chat-dialog-title">Chat options</h2>
   <form id="chat-rename"><label>Chat title<input id="chat-name" required maxlength="100"></label><button type="submit" class="save">Rename</button></form>
-  <div class="settings-actions chat-dialog-actions"><button type="button" class="secondary" id="chat-pin">Pin chat</button><button type="button" class="secondary" id="chat-export">Export Markdown</button><button type="button" class="danger" id="chat-delete">Delete chat</button></div>
+  <div class="settings-actions chat-dialog-actions"><button type="button" class="secondary" id="chat-pin">Pin chat</button><button type="button" class="secondary" id="chat-archive">Archive chat</button><button type="button" class="secondary" id="chat-export">Export Markdown</button><button type="button" class="danger" id="chat-delete">Delete chat</button></div>
 </dialog>
 <dialog id="profile-dialog" class="workspace-dialog" aria-labelledby="profile-title">
   <button type="button" class="icon close" data-close="profile-dialog" aria-label="Close profile">×</button>
@@ -80,7 +81,7 @@
   <p id="profile-feedback" role="status"></p>
 </dialog>
 <dialog id="edit-dialog" aria-labelledby="edit-title">
-  <form id="edit-form"><h2 id="edit-title">Edit message</h2><p>The updated message replaces this turn and its reply.</p>
+  <form id="edit-form"><h2 id="edit-title">Edit message</h2><p>Saving replaces this message and removes all later turns in this chat.</p>
   <label>Message<textarea id="edit-message" maxlength="30000" rows="5" required></textarea></label>
   <div class="settings-actions"><button type="submit" class="save">Save and resend</button><button type="button" id="edit-cancel" class="secondary">Cancel</button></div></form>
 </dialog>
@@ -165,6 +166,7 @@
       <button type="button" data-settings-panel="settings-voice" aria-controls="settings-voice" aria-pressed="false">Voice</button>
       <button type="button" data-settings-panel="settings-notes" aria-controls="settings-notes" aria-pressed="false">Agent notes</button>
       <button type="button" data-settings-panel="settings-capabilities" aria-controls="settings-capabilities" aria-pressed="false">Capabilities</button>
+      <button type="button" data-settings-panel="settings-interface" aria-controls="settings-interface" aria-pressed="false">Preferences</button>
       <button type="button" id="settings-profile">Profile &amp; privacy</button>
       <button type="button" id="sign-out" hidden>Sign out</button>
     </nav>
@@ -179,7 +181,6 @@
     <label><input type="radio" name="provider" value="compatible"><span>Compatible API</span></label>
   </fieldset>
   <p id="provider-hint"></p>
-  <label id="key-label"><span id="key-title">OpenAI API key</span><input id="key" type="password" autocomplete="off" placeholder="sk-…"></label>
   <label>Model<input id="model" list="model-options" required maxlength="200" autocomplete="off" placeholder="Model ID"></label>
   <datalist id="model-options"></datalist>
   <label class="tool-toggle" id="tools-label" hidden><input id="tools" type="checkbox"> Enable Agent note tools for this model</label>
@@ -210,6 +211,16 @@
           <p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p>
           <button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Oni”</button>
         </div>
+      </section>
+      <section id="settings-interface" hidden>
+        <h3>Interface &amp; responses</h3>
+        <label>Theme<select id="pref-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
+        <label>Chat font<select id="pref-font"><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="large">Large sans serif</option></select></label>
+        <label>Motion<select id="pref-motion"><option value="system">Follow device</option><option value="reduce">Reduce motion</option></select></label>
+        <label>Response style<select id="pref-style"><option value="">Default</option><option>Concise</option><option>Detailed</option></select></label>
+        <label>Response language<select id="pref-language"><option value="">Match my message</option><option>English</option><option>Hindi</option><option>Telugu</option><option>Spanish</option></select></label>
+        <label>Custom instructions<textarea id="pref-instructions" rows="3" maxlength="1500"></textarea></label>
+        <button type="button" class="secondary" id="pref-reset">Reset these preferences</button>
       </section>
       <section id="settings-notes" hidden aria-labelledby="settings-notes-title">
         <h3 id="settings-notes-title">Agent notes</h3>

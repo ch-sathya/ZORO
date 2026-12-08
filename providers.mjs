@@ -36,8 +36,8 @@ export function selectProvider(payload) {
   const id = payload.provider ?? status().defaultProvider;
   if (!Object.hasOwn(providers, id)) throw new Error('Choose a valid model provider.');
   const config = providers[id];
-  const key = typeof payload.key === 'string' && payload.key.trim() ? payload.key.trim() : config.key;
-  if (id === 'openai' && !key) throw new Error('Open Settings to connect your OpenAI API key, then retry.');
+  const key = config.key;
+  if (id === 'openai' && !key) throw new Error('Set OPENAI_API_KEY on the Oni server, then retry.');
   const model = payload.model || config.model;
   if (typeof model !== 'string' || (model && !/^[\w.:/@-]{1,200}$/.test(model))) {
     throw new Error('Enter a valid model ID.');

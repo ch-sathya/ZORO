@@ -72,6 +72,13 @@ export async function saveState(kind, body) {
     value = {
       profile: { name: str(input.profile?.name,60), workspace: str(input.profile?.workspace,80) },
       privacy: { history: input.privacy?.history !== false, memory: input.privacy?.memory !== false },
+      interface: {
+        theme: ['light','system'].includes(input.interface?.theme) ? input.interface.theme : 'dark',
+        font: ['serif','large'].includes(input.interface?.font) ? input.interface.font : 'sans',
+        motion: input.interface?.motion === 'reduce' ? 'reduce' : 'system',
+        language: str(input.interface?.language,40), style:str(input.interface?.style,40),
+        instructions:str(input.interface?.instructions,1500),
+      },
       docs: input.docs !== false,
       provider: ['openai','compatible','ollama'].includes(input.provider) ? input.provider : undefined,
       profiles: Object.fromEntries(['openai','ollama','compatible'].map(id => [id, {
