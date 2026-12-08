@@ -164,9 +164,9 @@
   <h2 id="settings-title">Settings</h2>
   <div class="settings-layout">
     <nav class="settings-nav" aria-label="Settings sections">
-      <a href="#settings-model">Model</a>
-      <a href="#settings-voice">Voice</a>
-      <a href="#settings-notes">Agent notes</a>
+      <button type="button" data-settings-panel="settings-model" aria-controls="settings-model" aria-pressed="true">Model</button>
+      <button type="button" data-settings-panel="settings-voice" aria-controls="settings-voice" aria-pressed="false">Voice</button>
+      <button type="button" data-settings-panel="settings-notes" aria-controls="settings-notes" aria-pressed="false">Agent notes</button>
       <button type="button" id="settings-profile">Profile &amp; privacy</button>
       <button type="button" id="sign-out" hidden>Sign out</button>
     </nav>
@@ -187,10 +187,35 @@
   <label class="tool-toggle" id="tools-label" hidden><input id="tools" type="checkbox"> Enable Agent note tools for this model</label>
   <button type="button" class="secondary" id="discover">Find models</button>
       </section>
-      <section id="settings-voice" class="wake-setting" aria-labelledby="settings-voice-title">
-        <h3 id="settings-voice-title">Voice</h3><label>Playback voice<select id="voice-choice"><option value="af_heart">Kokoro · Heart</option><option value="am_michael">Kokoro · Michael</option><option value="piper">Piper · Joe</option></select></label><label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label><button type="button" class="secondary" id="voice-sample">Play sample</button><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label>
-  <button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Oni”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
-  <details class="note-list" id="settings-notes"><summary>Agent notes</summary><div id="notes"></div></details>
+      <section id="settings-voice" hidden aria-labelledby="settings-voice-title">
+        <h3 id="settings-voice-title">Voice</h3>
+        <div class="voice-fields">
+          <label>Playback voice
+            <select id="voice-choice">
+              <option value="af_heart">Kokoro · Heart</option>
+              <option value="am_michael">Kokoro · Michael</option>
+              <option value="piper">Piper · Joe</option>
+            </select>
+          </label>
+          <label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label>
+        </div>
+        <div class="settings-row">
+          <p id="voice-engine">Checking voice availability…</p>
+          <button type="button" class="secondary" id="voice-sample">Play sample</button>
+        </div>
+        <audio id="settings-voice-output" controls hidden></audio>
+        <label class="audio-upload">Transcribe an audio file
+          <input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg">
+        </label>
+        <div class="settings-row">
+          <p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p>
+          <button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Oni”</button>
+        </div>
+      </section>
+      <section id="settings-notes" hidden aria-labelledby="settings-notes-title">
+        <h3 id="settings-notes-title">Agent notes</h3>
+        <div id="notes"></div>
+      </section>
     </div>
   </div>
   <div class="settings-footer"><div id="connection-result" role="status"></div><button class="save" type="submit">Save settings</button></div>

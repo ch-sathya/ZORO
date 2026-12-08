@@ -505,6 +505,20 @@ function showProvider(provider) {
   $('model-options').replaceChildren();
   $('connection-result').textContent = '';
 }
+const settingsPanels = [...document.querySelectorAll('[data-settings-panel]')];
+function showSettingsPanel(id) {
+  for (const button of settingsPanels) {
+    const selected = button.dataset.settingsPanel === id;
+    button.setAttribute('aria-pressed', String(selected));
+    $(button.dataset.settingsPanel).hidden = !selected;
+  }
+  $('preferences').querySelector('.settings-content').scrollTop = 0;
+}
+for (const button of settingsPanels) {
+  button.onclick = () => showSettingsPanel(button.dataset.settingsPanel);
+}
+$('model').addEventListener('invalid', () => showSettingsPanel('settings-model'));
+
 function settings() {
   if (voiceEnabled || recognition || speaking) stopVoice();
   drafts = { ...prefs.profiles };
@@ -522,11 +536,12 @@ function settings() {
     item.append(title, body);
     $('notes').append(item);
   }
+  showSettingsPanel('settings-model');
   $('preferences').showModal();
-  $('preferences').querySelector('.settings-content').scrollTop = 0;
 }
 $('settings').onclick = $('status').onclick = settings;
 $('close').onclick = () => $('preferences').close();
+$('preferences').addEventListener('close', () => window.zoroVoice.stopPlayback());
 $('config').onchange = event => {
   if (event.target.name !== 'provider') return;
   drafts[editingProvider] = formProfile();
@@ -577,11 +592,11 @@ $('config').onsubmit = async event => {
   } catch (error) { $('connection-result').textContent = error.message; }
 };
 $('voice-sample').onclick = () => {
-  const output = $('voice-output');
-  $('preferences').close();
+  const output = $('settings-voice-output');
   window.zoroVoice.play('I’m Oni. Let’s tackle something impossible.', output,
-    () => announce('Press Play to hear the sample.'), {voice:$('voice-choice').value,speed:Number($('voice-speed').value)})
-    .catch(error => announce(error.message));
+    () => { $('connection-result').textContent = 'Press Play to hear the sample.'; },
+    {voice:$('voice-choice').value,speed:Number($('voice-speed').value)})
+    .catch(error => { $('connection-result').textContent = error.message; });
 };
 $('sign-out').onclick = async () => {
   const response = await fetch('/api/logout', {method:'POST'});
