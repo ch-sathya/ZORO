@@ -1,9 +1,12 @@
-FROM node:24-bookworm-slim
+FROM node:24-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg poppler-utils python3 python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package*.json requirements-voice.txt ./
-RUN npm ci --omit=dev && python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir -r requirements-voice.txt
+RUN npm ci --omit=dev && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+    && python3 -m venv /opt/piper \
+    && /opt/piper/bin/pip install --no-cache-dir "setuptools==84.2.1" -r requirements-voice.txt
 COPY --chown=node:node . .
 RUN mkdir -p /var/zoro/uploads && chown -R node:node /var/zoro
 USER node

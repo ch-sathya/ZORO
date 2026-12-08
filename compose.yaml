@@ -30,7 +30,7 @@ x-zoro: &zoro
 
 services:
   db:
-    image: postgres:16-bookworm
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: zoro
       POSTGRES_USER: zoro
@@ -59,7 +59,7 @@ services:
       app:
         condition: service_healthy
   ollama:
-    image: ollama/ollama:0.6.8
+    image: ollama/ollama:0.40.21
     volumes:
       - ollama:/root/.ollama
     restart: unless-stopped

@@ -55,7 +55,7 @@ Validate an archive with `scripts/restore.sh /path/to/backup.tar.gz --check`. Re
 
 ## Release and rollback
 
-Make a backup before switching versions. In staging, run the production integration tests against a disposable PostgreSQL database. Confirm web and voice health, two-device settings sync, and full phone-browser operation. For rollback, stop app and worker, check out the preceding Git revision, and rebuild. For a rollback across an incompatible schema or to the old SQLite release, restore the matching backup before exposing the old app.
+Make a backup before switching versions. If upgrading a deployment that used the earlier Debian-based PostgreSQL image, restore the logical backup into a fresh PostgreSQL volume on the new image so indexes are rebuilt with the new system locale. Keep the earlier volume available for rollback. In staging, run the production integration tests against a disposable PostgreSQL database. Confirm web and voice health, two-device settings sync, and full phone-browser operation. For rollback, stop app and worker, check out the preceding Git revision, and rebuild. For a rollback across an incompatible schema or to the old SQLite release, restore the matching backup before exposing the old app.
 
 Record the commit and results in the release checklist before exposing the instance:
 
