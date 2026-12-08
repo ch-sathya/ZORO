@@ -251,8 +251,65 @@ main>header .header-actions .status{display:inline-flex;align-items:center;justi
 @media(pointer:coarse){
   #compose .actions :is(.status,select,.icon,.send,.secondary){min-height:44px}
 }
+/* Interaction motion stays local to the control or surface that changes. */
+:root{
+  --motion-out:cubic-bezier(.2,.7,.2,1);
+  --motion-fast:160ms;
+  --motion-panel:240ms;
+}
+
+:where(button):enabled:focus-visible{
+  outline:2px solid var(--lav);
+  outline-offset:3px;
+}
+:where(button):enabled:active{background-color:var(--inset)}
+.oni-mark{transform-origin:center}
+
 @media(prefers-reduced-motion:no-preference){
-  #sidebar:not([hidden]),#activity:not([hidden]),#preferences[open]{animation:panel-enter .15s ease-out both}
-  @keyframes panel-enter{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}
-  .header-actions button,#compose button,.settings-nav button{transition:background-color .15s ease,border-color .15s ease}
+  :where(button):enabled{
+    transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,
+      color var(--motion-fast) ease,box-shadow var(--motion-fast) ease,
+      translate var(--motion-fast) var(--motion-out),scale var(--motion-fast) var(--motion-out);
+  }
+  :where(button):enabled:active{translate:0 1px;scale:.97}
+  #sidebar:not([hidden]),#activity:not([hidden]),dialog[open]{
+    animation:oni-panel-in var(--motion-panel) var(--motion-out) both;
+  }
+  .settings-content>section:not([hidden]){
+    animation:oni-panel-in var(--motion-fast) var(--motion-out) both;
+  }
+  #welcome:not([hidden]) .welcome-panel{
+    animation:oni-panel-in 320ms var(--motion-out) both;
+  }
+  #quick-actions:not([hidden]) .launcher-card{
+    animation:oni-panel-in 260ms var(--motion-out) both;
+  }
+  #quick-actions .launcher-card:nth-child(2){animation-delay:25ms}
+  #quick-actions .launcher-card:nth-child(3){animation-delay:50ms}
+  #quick-actions .launcher-card:nth-child(4){animation-delay:75ms}
+  #quick-actions .launcher-card:nth-child(5){animation-delay:100ms}
+  #compose{transition:border-color var(--motion-fast) ease,box-shadow var(--motion-panel) ease}
+  #compose:focus-within{box-shadow:inset 0 1px var(--top),0 0 0 3px #ffffff0e,0 12px 30px var(--shadow)}
+  .oni-mark{transition:filter 260ms ease,rotate 260ms var(--motion-out),scale 260ms var(--motion-out)}
+  body:is([data-phase="listening"],[data-phase="speaking"]) header .oni-mark{
+    filter:brightness(.95) saturate(.94) drop-shadow(0 0 7px #f0af5559);
+    scale:1.06;
+  }
+  @keyframes oni-panel-in{
+    from{opacity:0;translate:0 6px}
+    to{opacity:1;translate:0 0}
+  }
+}
+@media(hover:hover) and (pointer:fine){
+  :where(button):enabled:hover{
+    box-shadow:inset 0 0 0 1px var(--rim),0 4px 12px var(--shadow);
+  }
+  .launcher .launcher-card:hover,.header-actions .status:hover,.settings-nav button:hover{
+    background-color:var(--pane-a);
+  }
+  .oni-mark:hover{filter:brightness(.96) saturate(.96) drop-shadow(0 0 8px #f0af5547)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  :where(button):enabled:hover:not(:active){translate:0 -1px}
+  .oni-mark:hover{rotate:-4deg;scale:1.07}
 }
