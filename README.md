@@ -23,7 +23,7 @@ Run `npm test` for the local test suite and `npm audit --omit=dev` for dependenc
 
 ## Appearance
 
-Zoro uses a pitch-black interface with transparent glass surfaces. Use the arrows below the launcher, or the left and right arrow keys when the launcher is focused, to browse quick actions.
+Zoro uses a pitch-black interface with transparent glass surfaces. Start a new chat to access quick actions below the composer.
 
 ## Where data is stored
 

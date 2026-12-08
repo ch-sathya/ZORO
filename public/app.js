@@ -380,6 +380,7 @@ function addMessage(role, value, source, message) {
 }
 function render(scroll = true) {
   $('welcome').hidden = Boolean(active);
+  $('quick-actions').hidden = Boolean(active);
   thread.hidden = !active;
   $('thread-bar').hidden = !active;
   $('thread-title').textContent = active ? active.title + (active.temporary ? ' · Temporary' : '') : '';
