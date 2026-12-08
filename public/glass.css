@@ -311,7 +311,7 @@ main>header .header-actions .status{display:inline-flex;align-items:center;justi
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   :where(button):enabled:hover:not(:active){translate:0 -1px}
-  .oni-mark:hover{rotate:-4deg;scale:1.07}
+  .oni-toggle .oni-mark:hover{scale:1.06}
 }
 
 /* The mark doubles as the sidebar handle. */
@@ -320,43 +320,67 @@ main>header .oni-toggle,#sidebar .oni-toggle{
   border:1px solid var(--line);border-radius:11px;background:var(--pane-b);
 }
 .oni-toggle .oni-mark{width:25px;height:25px}
-#sidebar .brand{padding-inline:0;gap:9px}
+#sidebar .brand{padding-inline:0;gap:9px;justify-content:flex-start}
+#sidebar .brand .oni-toggle{margin-inline-start:0}
 #sidebar .brand .wordmark{margin-inline-end:0}
 
 .welcome-panel{flex-direction:column;gap:11px}
-.hero-emblem{position:relative;display:grid;place-items:center;width:108px;height:108px;isolation:isolate}
-.hero-emblem::before,.hero-emblem::after{
-  content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+.hero-emblem{position:relative;display:grid;place-items:center;width:76px;height:76px;isolation:isolate}
+.welcome-panel .oni-mark{width:100%;height:100%}
+.hero-emblem::before,.hero-emblem::after,.oni-toggle::before{
+  content:'';position:absolute;pointer-events:none;opacity:0;
 }
+.hero-emblem::after,.oni-toggle::before{
+  inset:0;z-index:1;
+  background:
+    radial-gradient(ellipse 13% 8% at 39% 54%,#caffc9dd,#4dff6399 38%,transparent 75%),
+    radial-gradient(ellipse 13% 8% at 61% 54%,#caffc9dd,#4dff6399 38%,transparent 75%);
+}
+.oni-toggle{position:relative}
+.oni-toggle::before{inset:5px}
 .hero-emblem::before{
-  background:radial-gradient(circle,#a84b302c 0%,#a84b3010 48%,transparent 72%);
-  border:1px solid #ffffff14;
+  inset:-20px -30px -8px;z-index:-1;
+  background:
+    radial-gradient(ellipse 37% 23% at 25% 57%,#68bd8e55,transparent 78%),
+    radial-gradient(ellipse 36% 21% at 73% 45%,#68bd8e44,transparent 80%);
+  filter:blur(7px);
 }
-.hero-emblem::after{inset:6px;border:1px solid #ffffff12;border-top-color:#d0a57390}
-.welcome-panel .oni-mark{width:76px;height:76px}
+@media(hover:hover) and (pointer:fine){
+  .hero-emblem:hover::after,.oni-toggle:hover::before{opacity:1}
+}
+.oni-toggle:focus-visible::before{opacity:1}
 #welcome h1{font-size:clamp(25px,4.2vw,46px);letter-spacing:-.035em}
 @media(max-width:550px){
-  .hero-emblem{width:82px;height:82px}
-  .welcome-panel .oni-mark{width:58px;height:58px}
+  .hero-emblem{width:58px;height:58px}
 }
 @media(max-height:480px){
   .welcome-panel{flex-direction:row;gap:8px}
-  .hero-emblem{width:42px;height:42px}
-  .welcome-panel .oni-mark{width:30px;height:30px}
+  .hero-emblem{width:34px;height:34px}
 }
 @media(pointer:coarse){
   main>header .oni-toggle,#sidebar .oni-toggle{width:42px;height:42px}
 }
 @media(prefers-reduced-motion:no-preference){
-  .hero-emblem::after{animation:emblem-sweep 900ms var(--motion-out) both}
+  .hero-emblem::after,.oni-toggle::before{transition:opacity 220ms ease}
+  @media(hover:hover) and (pointer:fine){
+    .hero-emblem:hover::before{animation:oni-smoke 2.8s ease-in-out infinite}
+    .hero-emblem:hover .oni-mark{animation:oni-breathe 2.8s ease-in-out infinite}
+  }
+  @keyframes oni-smoke{
+    0%,100%{opacity:0;translate:0 4px;scale:.92}
+    52%{opacity:1;translate:0 -8px;scale:1.11}
+  }
+  @keyframes oni-breathe{
+    0%,100%{translate:0 0;rotate:0deg}
+    50%{translate:0 -2px;rotate:-1deg}
+  }
   .oni-toggle:hover .oni-mark,.oni-toggle:focus-visible .oni-mark{
     filter:brightness(1) drop-shadow(0 0 7px #e39d5877);
-    rotate:-8deg;scale:1.12;
+    scale:1.06;
   }
   main:has(#welcome:not([hidden])) #compose{
     animation:oni-panel-in 340ms var(--motion-out) 65ms both;
   }
-  @keyframes emblem-sweep{from{rotate:-110deg;opacity:0}to{rotate:12deg;opacity:1}}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   :where(.oni-toggle,.launcher-card,.header-actions button,#compose button,.sidebar-tools button,.settings-nav button){position:relative}
