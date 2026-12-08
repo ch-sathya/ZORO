@@ -59,6 +59,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build and smoke-test release services
+        id: smoke
         env:
           POSTGRES_PASSWORD: fixture
           ZORO_SESSION_SECRET: fixture-not-a-deployment-secret-123
@@ -70,7 +71,9 @@ jobs:
           export ZORO_PASSWORD_HASH="$(printf '%s' "$ZORO_TEST_PASSWORD" | node scripts/hash-password.mjs)"
           trap 'docker compose logs --tail 40; docker compose down -v' EXIT
           docker compose --profile search config --quiet
-          docker compose up -d --build --wait --wait-timeout 600
+          docker compose build
+          echo 'built=true' >> "$GITHUB_OUTPUT"
+          docker compose up -d --wait --wait-timeout 600
           docker compose exec -T ollama ollama pull qwen2.5:3b
           docker compose exec -T ollama ollama run qwen2.5:3b 'Say hello in one word.'
           docker compose exec -T voice python - <<'PYVOICE'
@@ -91,10 +94,19 @@ jobs:
           scripts/restore.sh "$archive" --replace
           test "$(docker compose exec -T app cat "/var/zoro/uploads/$key")" = 'backup fixture'
           test "$(docker compose exec -T db psql -At -U zoro -d zoro -c "SELECT value->'profile'->>'name' FROM owner_state WHERE kind='settings'")" = 'Test owner'
-          docker compose --profile search pull search
-          docker tag "$(docker compose images -q voice)" zoro-voice:release
-          for image in zoro-local:1 zoro-voice:release postgres:16-bookworm ollama/ollama:0.6.8 \
-            searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581; do
+      - name: Scan all release images
+        if: ${{ !cancelled() && steps.smoke.outputs.built == 'true' }}
+        env:
+          POSTGRES_PASSWORD: fixture
+          ZORO_PASSWORD_HASH: fixture
+          ZORO_SESSION_SECRET: fixture-not-a-deployment-secret-123
+          ZORO_ORIGIN: https://localhost
+        run: |
+          docker compose --profile search pull db ollama search
+          images="$(docker compose --profile search config --images | sort -u)"
+          failed=0
+          for image in $images; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v zoro-trivy:/root/.cache/ \
-              aquasec/trivy:0.69.3 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"
+              aquasec/trivy:0.69.3 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image" || failed=1
           done
+          exit "$failed"
