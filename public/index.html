@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Oni AI Assistant</title><link rel="icon" type="image/svg+xml" href="/oni.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
-<body>
+<body class="collapsed">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="documents" viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v11m7-9h5m-5 4h5m-5 4h3"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
@@ -19,7 +19,7 @@
 <symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
 </defs></svg>
 <aside id="sidebar">
-  <div class="brand"><img class="oni-mark" src="/oni.svg" alt=""><strong class="wordmark">ONI</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
+  <div class="brand"><strong class="wordmark">ONI</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
   <button class="new" id="new"><svg><use href="#plus"/></svg> New chat <kbd>⌘ K</kbd></button>
   <label class="chat-search"><svg><use href="#search"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats"></label>
   <nav class="sidebar-tools" aria-label="Workspace tools">
@@ -32,7 +32,7 @@
     <button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
 </aside>
 <main>
-  <header><div><button id="reopen" class="icon" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#panel"/></svg></button><img class="oni-mark" src="/oni.svg" alt=""><strong id="activity-status" role="status" hidden></strong><div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div></div><div class="header-actions"><button id="activity-toggle" aria-label="Activity" class="status" aria-expanded="true" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" aria-label="Voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
+  <header><div><button id="reopen" class="icon" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#panel"/></svg></button><img class="oni-mark" src="/oni.svg" alt=""><strong id="activity-status" role="status" hidden></strong><div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div></div><div class="header-actions"><button id="activity-toggle" aria-label="Activity" class="status" aria-expanded="false" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" aria-label="Voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
   <section id="welcome">
     <div class="welcome-panel">
       <img class="oni-mark" src="/oni.svg" alt="">
@@ -50,7 +50,7 @@
           <button type="button" class="launcher-card" data-open="studio"><span class="launcher-icon"><svg><use href="#panel"/></svg></span><span class="launcher-caption"><strong>Code Studio</strong></span></button>
         </div>
       </div>
-    <div class="compose-caption"><span id="runtime" hidden></span><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Oni can devour you. Be careful with important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
+    <div class="compose-caption"><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Oni can devour you. Be careful with important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
 </main>
 <button type="button" id="drawer-backdrop" tabindex="-1" aria-label="Close panel" hidden></button>
 <section id="activity" aria-label="Task activity" hidden>
@@ -164,6 +164,7 @@
       <button type="button" data-settings-panel="settings-model" aria-controls="settings-model" aria-pressed="true">Model</button>
       <button type="button" data-settings-panel="settings-voice" aria-controls="settings-voice" aria-pressed="false">Voice</button>
       <button type="button" data-settings-panel="settings-notes" aria-controls="settings-notes" aria-pressed="false">Agent notes</button>
+      <button type="button" data-settings-panel="settings-capabilities" aria-controls="settings-capabilities" aria-pressed="false">Capabilities</button>
       <button type="button" id="settings-profile">Profile &amp; privacy</button>
       <button type="button" id="sign-out" hidden>Sign out</button>
     </nav>
@@ -194,6 +195,7 @@
               <option value="piper">Piper · Joe</option>
             </select>
           </label>
+          <label>Voice style<select id="voice-style"><option value="natural">Natural</option><option value="calm">Calm</option><option value="brisk">Brisk</option><option value="custom">Custom</option></select></label>
           <label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label>
         </div>
         <div class="settings-row">
@@ -212,6 +214,17 @@
       <section id="settings-notes" hidden aria-labelledby="settings-notes-title">
         <h3 id="settings-notes-title">Agent notes</h3>
         <div id="notes"></div>
+      </section>
+      <section id="settings-capabilities" hidden aria-labelledby="settings-capabilities-title">
+        <h3 id="settings-capabilities-title">Capabilities</h3>
+        <dl class="capability-list">
+          <div><dt>Chat modes</dt><dd>Auto, Reason, Code, Agent</dd></div>
+          <div><dt>Document library</dt><dd>Search indexed text and PDFs</dd></div>
+          <div><dt>Workspace</dt><dd>Notes, tasks and reminders</dd></div>
+          <div><dt>Code Studio</dt><dd>Run JavaScript in an isolated browser worker</dd></div>
+          <div><dt>Web search</dt><dd id="capability-search">Checking…</dd></div>
+          <div><dt>Calendar feed</dt><dd id="capability-calendar">Checking…</dd></div>
+        </dl>
       </section>
     </div>
   </div>

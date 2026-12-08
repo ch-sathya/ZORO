@@ -458,9 +458,9 @@ function updateStatus() {
   const ready = canChat();
   $('status').classList.toggle('live', ready);
   $('status').querySelector('span').textContent = ready ? providerNames[provider] : 'Connect AI';
-  $('status').title = ready ? (model || 'gpt-4.1-mini') : 'Configure a model';
-  $('runtime').hidden = !ready;
-  $('runtime').textContent = model || 'gpt-4.1-mini';
+  $('status').title = ready ? (model || providerNames[provider]) : 'Configure a model';
+  $('capability-search').textContent = server.integrations?.search ? 'Available when enabled in chat' : 'Not configured';
+  $('capability-calendar').textContent = server.integrations?.calendar ? 'Configured · read-only' : 'Not configured';
   const inputEngine = server.speech?.transcribe ? 'English transcription runs on the Oni server.' : 'Transcription uses your browser.';
   const outputEngine = server.speech?.voice ? ' Playback voice: ' + server.speech.voice + '.' : ' Playback uses your browser voice.';
   $('voice-engine').textContent = inputEngine + outputEngine;
@@ -473,7 +473,8 @@ function updateStatus() {
   }
   if (server.speech?.kokoro && !server.speech?.piper && voiceOptions.voice === 'piper') voiceOptions.voice = 'af_heart';
   $('voice-choice').value = server.speech?.kokoro ? voiceOptions.voice : 'piper';
-  $('voice-speed').value = voiceOptions.speed;
+  $('voice-speed').value = voiceOptions.speed ?? 1;
+  $('voice-style').value = voiceOptions.style ?? (Number(voiceOptions.speed) === 1 ? 'natural' : 'custom');
   $('voice-sample').disabled = !server.speech?.synthesize;
 }
 const statusReady = fetch('/api/status', { signal: AbortSignal.timeout(7000) }).then(response => {
@@ -576,13 +577,20 @@ $('discover').onclick = async () => {
     $('discover').disabled = false;
   }
 };
+const voiceStyles = { natural:1, calm:.85, brisk:1.15 };
+$('voice-style').onchange = () => {
+  const speed = voiceStyles[$('voice-style').value];
+  if (speed !== undefined) $('voice-speed').value = speed;
+};
+$('voice-speed').oninput = () => { $('voice-style').value = 'custom'; };
+
 $('config').onsubmit = async event => {
   event.preventDefault();
   drafts[editingProvider] = formProfile();
   prefs.provider = editingProvider;
   prefs.profiles = drafts;
   sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
-  voiceOptions = { voice:$('voice-choice').value, speed:Number($('voice-speed').value) };
+  voiceOptions = { voice:$('voice-choice').value, speed:Number($('voice-speed').value), style:$('voice-style').value };
   localStorage.setItem('zoro.voice', JSON.stringify(voiceOptions));
   updateStatus();
   $('connection-result').textContent = 'Saving…';
@@ -885,7 +893,7 @@ function syncDrawers() {
   panelBackdrop.hidden = !sidebarOverlay && !activityOverlay;
 }
 function showSidebar(open, returnFocus = false) {
-  if (open && sidebarCompact.matches) window.zoroWorkspace?.closeActivity();
+  if (open && activityCompact.matches) window.zoroWorkspace?.closeActivity();
   document.body.classList.toggle('collapsed', !open);
   $('reopen').setAttribute('aria-expanded', String(open));
   syncDrawers();
@@ -912,9 +920,9 @@ $('sidebar').addEventListener('click', event => {
     showSidebar(false);
   }
 });
-sidebarCompact.addEventListener('change', event => showSidebar(!event.matches));
+sidebarCompact.addEventListener('change', syncDrawers);
 activityCompact.addEventListener('change', syncDrawers);
-showSidebar(!sidebarCompact.matches);
+showSidebar(false);
 
 const visualViewport = window.visualViewport;
 if (visualViewport) {

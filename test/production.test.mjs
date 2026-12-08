@@ -41,9 +41,11 @@ test('production account, settings, stored uploads and worker', {skip: !base}, a
     return request(path,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   }
   const settings = await request('/api/owner/settings').then(r=>r.json());
-  const saved = await put('/api/owner/settings',{revision:settings.revision,value:{profile:{name:'Test owner'},privacy:{history:false,memory:false},docs:false,voice:'am_michael',speed:1.2}});
+  const saved = await put('/api/owner/settings',{revision:settings.revision,value:{profile:{name:'Test owner'},privacy:{history:false,memory:false},docs:false,voice:'am_michael',speed:1.2,style:'custom'}});
   assert.equal(saved.status,200);
-  assert.equal((await saved.json()).value.voice,'am_michael');
+  const savedVoice = (await saved.json()).value;
+  assert.equal(savedVoice.voice,'am_michael');
+  assert.equal(savedVoice.style,'custom');
   assert.equal((await put('/api/owner/settings',{revision:settings.revision,value:{}})).status,409);
   const stream = await request('/api/owner/events');
   assert.match(stream.headers.get('content-type'),/text\/event-stream/);

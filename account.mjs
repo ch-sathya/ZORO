@@ -78,6 +78,7 @@ export async function saveState(kind, body) {
         model: str(input.profiles?.[id]?.model,200), tools: input.profiles?.[id]?.tools === true,
       }])),
       voice: ['af_heart','am_michael','piper'].includes(input.voice) ? input.voice : 'af_heart',
+      style: ['natural', 'calm', 'brisk', 'custom'].includes(input.style) ? input.style : undefined,
       speed: Math.min(1.3, Math.max(.75, Number(input.speed) || 1)),
     };
   }

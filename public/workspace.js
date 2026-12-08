@@ -50,7 +50,7 @@ const workspaceUI = (() => {
     refreshNotificationButton();
   };
   refreshNotificationButton();
-  let activityOpen = !activityCompact.matches;
+  let activityOpen = false;
 
   async function api(path, body, signal) {
     const response = await fetch(path, body === undefined ? { signal } : {
@@ -66,7 +66,7 @@ const workspaceUI = (() => {
 
   const send = body => api('/api/workspace', body);
   function showActivity(open, returnFocus = false) {
-    if (open && sidebarCompact.matches) showSidebar(false);
+    if (open && activityCompact.matches) showSidebar(false);
     activityOpen = open;
     select('activity').hidden = !open;
     select('activity-toggle').setAttribute('aria-expanded', String(open));
@@ -366,7 +366,6 @@ const workspaceUI = (() => {
     if (work.kind === 'brief') await importNotes();
     let task = await api('/api/workspace', { action: 'run', ...work, id }, signal);
     if (task.state === 'failed') task = await api('/api/workspace', { action: 'resume', id: task.id }, signal);
-    if (!activityCompact.matches) showActivity(true);
     refresh();
     if (task.kind === 'reminder') return 'Reminder scheduled for ' + formatDue(task.due) + '. You can manage it in Activity.';
     for (let attempt = 0; attempt < 260; attempt++) {

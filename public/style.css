@@ -29,7 +29,6 @@ h1{font-size:clamp(42px,5vw,66px)}
 #compose{padding:11px 12px;border-color:#cecece30;background:linear-gradient(140deg,#282828dc,#171717ce)}
 .compose-caption{width:min(100%,704px);display:flex;justify-content:center;gap:12px;margin:10px auto 0;color:#a2a2a2;font-size:11px;min-width:0}
 #feedback{margin:0;min-width:0}
-#runtime{white-space:nowrap;color:#bfbfbf;overflow:hidden;text-overflow:ellipsis;max-width:40%;flex:none}
 dialog{width:min(520px,calc(100vw - 32px));background:linear-gradient(145deg,#232323,#161616);box-shadow:0 20px 90px #0009}
 .provider-options{display:flex;gap:6px;padding:0;border:0;margin:18px 0 9px;min-width:0}
 .provider-options legend{font-size:13px;color:#b9b9b9;margin-bottom:7px}
@@ -49,7 +48,7 @@ dialog .tool-toggle input{width:auto;accent-color:var(--lav)}
 .note-list{margin-top:8px;border-top:1px solid var(--line);padding-top:12px;font-size:13px}
 .note-list>summary{cursor:pointer}
 #notes{padding-top:8px}
-@media(max-width:440px){.compose-caption{gap:8px}#runtime{max-width:27%}.cards button{padding:10px 8px}.cards small{font-size:10px}}
+@media(max-width:440px){.compose-caption{gap:8px}.cards button{padding:10px 8px}.cards small{font-size:10px}}
 #thread article>strong.reply-heading{display:flex;align-items:center;gap:8px;color:#f0f0f0;margin-bottom:10px}
 .reply-heading small{font-size:11px;font-weight:500;color:#ababab;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

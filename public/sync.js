@@ -25,7 +25,7 @@ window.zoroSync = (() => {
   function settings() {
     return { profile, privacy, docs: window.zoroLibrary.enabled(), provider: prefs.provider,
       profiles: Object.fromEntries(Object.entries(prefs.profiles).map(([id, entry]) => [id, { model: entry.model, tools: entry.tools }])),
-      voice: voiceOptions.voice, speed: voiceOptions.speed };
+      voice: voiceOptions.voice, speed: voiceOptions.speed, style: voiceOptions.style };
   }
   function apply(kind, value) {
     if (kind === 'settings') {
@@ -36,7 +36,7 @@ window.zoroSync = (() => {
       for (const id of Object.keys(value.profiles || {})) {
         prefs.profiles[id] = { ...prefs.profiles[id], ...value.profiles[id] };
       }
-      voiceOptions = { voice: value.voice, speed: value.speed };
+      voiceOptions = { voice: value.voice, speed: value.speed, style: value.style };
       window.zoroLibrary.setEnabled(value.docs);
       renderProfile();
       updateStatus();
