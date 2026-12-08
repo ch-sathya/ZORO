@@ -895,6 +895,8 @@ function syncDrawers() {
 function showSidebar(open, returnFocus = false) {
   if (open && activityCompact.matches) window.zoroWorkspace?.closeActivity();
   document.body.classList.toggle('collapsed', !open);
+  $('sidebar').inert = !open;
+  $('reopen').inert = open;
   $('reopen').setAttribute('aria-expanded', String(open));
   syncDrawers();
   if (returnFocus && !open) $('reopen').focus();

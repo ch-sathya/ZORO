@@ -271,7 +271,7 @@ main>header .header-actions .status{display:inline-flex;align-items:center;justi
       translate var(--motion-fast) var(--motion-out),scale var(--motion-fast) var(--motion-out);
   }
   :where(button:not(.oni-toggle)):enabled:active{translate:0 1px;scale:.97}
-  #sidebar:not([hidden]),#activity:not([hidden]),dialog[open]{
+  #activity:not([hidden]),dialog[open]{
     animation:oni-panel-in var(--motion-panel) var(--motion-out) both;
   }
   .settings-content>section:not([hidden]){
@@ -359,4 +359,29 @@ main>header .oni-toggle,#sidebar .oni-toggle{
     transition:opacity var(--motion-fast) ease;
   }
   :where(.oni-toggle,.launcher-card,.header-actions button,#compose button,.sidebar-tools button,.settings-nav button):enabled:hover::after{opacity:1}
+}
+
+/* Slide a fixed-width sidebar without reflowing its contents. */
+#sidebar{visibility:visible}
+.collapsed #sidebar{margin-inline-start:calc(0px - var(--side));visibility:hidden}
+main>header #reopen{max-inline-size:44px;overflow:hidden;flex:none}
+body:not(.collapsed) main>header #reopen{
+  max-inline-size:0;padding-inline:0;border-inline-width:0;opacity:0;visibility:hidden;
+}
+@media(max-width:770px){
+  .collapsed #sidebar{margin-inline-start:0;translate:calc(-100% - env(safe-area-inset-left)) 0}
+}
+@media(prefers-reduced-motion:no-preference){
+  #sidebar{
+    transition:margin-inline-start var(--motion-panel) var(--motion-out),
+      translate var(--motion-panel) var(--motion-out),visibility 0s;
+  }
+  .collapsed #sidebar{transition-delay:0s,0s,var(--motion-panel)}
+  main>header #reopen{
+    transition:max-inline-size var(--motion-panel) var(--motion-out),
+      padding-inline var(--motion-panel) var(--motion-out),
+      border-inline-width var(--motion-panel) var(--motion-out),
+      opacity var(--motion-fast) ease,visibility 0s;
+  }
+  body:not(.collapsed) main>header #reopen{transition-delay:0s,0s,0s,0s,var(--motion-fast)}
 }
