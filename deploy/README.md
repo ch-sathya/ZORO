@@ -20,7 +20,7 @@ On an always-on Linux machine, install Docker Compose, Node.js 24 for the local 
 4. Run `docker compose up -d --build` and `docker compose exec ollama ollama pull qwen2.5:3b` or pull the model ID in `.env`. The first voice start downloads Kokoro ONNX weights, voice embeddings and Whisper into the persistent model cache. Keep outbound HTTPS available to the GitHub and Hugging Face model repositories on first startup.
 5. Run `tailscale serve --bg http://127.0.0.1:3000` using your configured local port. Use **Serve**, with access limited to your tailnet. Open the HTTPS URL on each device and sign in.
 
-An 8 GB RAM CPU machine is a starting point for a single user with a small quantized Ollama model. Allow space for images, model caches, documents and backups. Measure voice and chat latency with your actual CPU and model.
+An 8 GB RAM CPU machine is a starting point for a single user with a small quantized Ollama model. Reserve at least 20 GB of free space for images, build layers and model caches, plus space for documents and backups. Measure voice and chat latency with your actual CPU and model.
 
 The app and worker store owner settings, chat history, notes, events, routines, tasks, documents, passages and indexing jobs in PostgreSQL. Original files are held in a private volume and downloaded through the authenticated app. Temporary chats stay in tab memory. Provider keys entered interactively remain in tab session storage. Production chat changes use versioned saves and remote devices receive revision updates through an event stream.
 
@@ -56,3 +56,11 @@ Validate an archive with `scripts/restore.sh /path/to/backup.tar.gz --check`. Re
 ## Release and rollback
 
 Make a backup before switching versions. In staging, run the production integration tests against a disposable PostgreSQL database. Confirm web and voice health, two-device settings sync, and full phone-browser operation. For rollback, stop app and worker, check out the preceding Git revision, and rebuild. For a rollback across an incompatible schema or to the old SQLite release, restore the matching backup before exposing the old app.
+
+Record the commit and results in the release checklist before exposing the instance:
+
+- [ ] The **Zoro checks** workflow passes on the release commit. Run it manually to include the Compose build and scans of the app, voice, PostgreSQL, Ollama and optional search images. Resolve every high or critical finding before deployment.
+- [ ] Verify Tailscale HTTPS from both devices, confirm only the app's loopback port is published, and confirm an unsigned, expired or logged-out session cannot access owner data.
+- [ ] Verify Ollama streaming, speech playback with both Kokoro voices, Piper fallback, and a real phone microphone over HTTPS. Test permission denial and the mobile keyboard as well as the successful flow.
+- [ ] Rehearse the legacy import and a full backup restore on disposable staging volumes. Compare owner records, document searches and original bytes, then practice rolling back the release.
+- [ ] Confirm the backup schedule, run a production smoke test and record the private URL and deployed commit.

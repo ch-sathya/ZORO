@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { pool, production, schemaQuery } from './database.mjs';
+import { pool, production, migrate } from './database.mjs';
 
 const hash = process.env.ZORO_PASSWORD_HASH;
 const secret = process.env.ZORO_SESSION_SECRET;
@@ -8,32 +8,51 @@ if (production && (!hash?.startsWith('$argon2id$') || !secret || secret.length <
   throw new Error('Set an Argon2id password hash, a 32-character session secret and HTTPS ZORO_ORIGIN.');
 }
 const argon = production ? await import('argon2') : null;
+const loginWindow = 60_000;
 const cookie = '__Host-zoro';
 const signature = value => createHmac('sha256', secret).update(hash + value).digest('base64url');
 let attempts = [];
 export async function login(password) {
   const now = Date.now();
-  attempts = attempts.filter(time => time > now - 60_000);
+  attempts = attempts.filter(time => time > now - loginWindow);
   if (attempts.length >= 8) return { limited: true };
   attempts.push(now);
   if (typeof password !== 'string' || password.length > 512 || !await argon.verify(hash, password)) return {};
   const value = (now + 7 * 86400_000) + '.' + randomUUID();
   return { cookie: cookie + '=' + value + '.' + signature(value) + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800' };
 }
-export function authenticated(request) {
-  if (!production) return true;
+function sessionToken(request) {
   const token = request.headers.cookie?.split(';').map(item => item.trim())
     .find(item => item.startsWith(cookie + '='))?.slice(cookie.length + 1);
   const match = /^(\d{13}\.[a-f0-9-]{36})\.([\w-]{43})$/.exec(token || '');
-  return Boolean(match && Number(match[1].split('.')[0]) > Date.now() &&
-    timingSafeEqual(Buffer.from(signature(match[1])), Buffer.from(match[2])));
+  if (!match || Number(match[1].split('.')[0]) <= Date.now()) return null;
+  return timingSafeEqual(Buffer.from(signature(match[1])), Buffer.from(match[2])) ? match[1] : null;
 }
 
-if (production) await schemaQuery(`
+export async function authenticated(request) {
+  if (!production) return true;
+  const session = sessionToken(request);
+  if (!session) return false;
+  return !(await pool.query('SELECT 1 FROM revoked_sessions WHERE session=$1', [session])).rowCount;
+}
+
+export async function revokeSession(request) {
+  const session = sessionToken(request);
+  if (!session) return;
+  await pool.query('DELETE FROM revoked_sessions WHERE expires <= $1', [Date.now()]);
+  await pool.query('INSERT INTO revoked_sessions(session,expires) VALUES($1,$2) ON CONFLICT DO NOTHING',
+    [session, Number(session.split('.')[0])]);
+}
+
+if (production) await migrate('owner:001', `
   CREATE TABLE IF NOT EXISTS owner_state(
     kind TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 0, value JSONB NOT NULL
   );
   INSERT INTO owner_state(kind,value) VALUES ('settings','{}'),('chats','[]') ON CONFLICT DO NOTHING;
+`);
+if (production) await migrate('owner:002', `
+  CREATE TABLE IF NOT EXISTS revoked_sessions(session TEXT PRIMARY KEY, expires BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS revoked_sessions_expiry ON revoked_sessions(expires);
 `);
 export async function getState(kind) {
   return (await pool.query('SELECT revision, value FROM owner_state WHERE kind = $1', [kind])).rows[0];

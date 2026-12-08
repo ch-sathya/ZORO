@@ -168,7 +168,7 @@ body{
   height:var(--keyboard-height,100dvh);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-main{--content-width:min(calc(100% - var(--gutter) - var(--gutter)),740px)}
+main{--content-width:min(calc(100% - var(--gutter) - var(--gutter)),1120px)}
 main>header,.welcome-panel,#thread-bar,#thread,main>footer{
   width:var(--content-width);
   margin-inline:auto;
@@ -239,11 +239,20 @@ main>footer{padding:0 0 8px}
   .launcher-controls .icon{height:29px;width:29px}
 }
 
-/* Let the workspace use available laptop width while keeping replies readable. */
-main{--content-width:min(calc(100% - var(--gutter) - var(--gutter)),1120px)}
+/* Keep replies readable across the full workspace width. */
 #thread article:not(.user){max-width:78ch}
 #thread article.user{max-width:min(90%,72ch)}
 #sync-state{max-width:55%;overflow-wrap:anywhere}
+:where(button, a, select):focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(pointer:coarse){
+  #compose .actions .icon,#compose .send,#compose #library-toggle,
+  #compose #web-search,#compose #mode{min-height:44px}
+  #compose .actions .icon,#compose .send{min-width:44px}
+}
+@media(max-width:550px){
+  #sync-state{max-width:100%;text-align:center}
+  .compose-caption{flex-wrap:wrap;justify-content:center}
+}
 #voice-choice{max-width:100%;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px}
 #web-search[aria-pressed=true]{border-color:var(--text)}
 @media(min-width:900px) and (max-height:820px){

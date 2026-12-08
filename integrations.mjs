@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { pool, schemaQuery } from './database.mjs';
+import { pool, migrate } from './database.mjs';
 
 const searchUrl = process.env.SEARXNG_URL;
 const feedUrl = process.env.ZORO_CALENDAR_URL;
@@ -32,7 +32,7 @@ export async function searchWeb(query, signal) {
   }
   return sources;
 }
-if (pool) await schemaQuery("CREATE TABLE IF NOT EXISTS calendar_sync (id INTEGER PRIMARY KEY, synced BIGINT, error TEXT)");
+if (pool) await migrate('calendar:001', "CREATE TABLE IF NOT EXISTS calendar_sync (id INTEGER PRIMARY KEY, synced BIGINT, error TEXT)");
 export const calendarStatus = async () => pool ? (await pool.query('SELECT synced,error FROM calendar_sync WHERE id=1')).rows[0] || {} : {};
 export function startCalendar() {
   if (!integrationStatus.calendar) return;

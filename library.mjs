@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { removeOriginal } from './uploads.mjs';
+import { queueOriginalRemoval } from './uploads.mjs';
 import { database, production } from './database.mjs';
 
 const db = database('library.sqlite');
@@ -23,7 +23,7 @@ await db.exec(schema + `
     page INTEGER, passage INTEGER NOT NULL, content TEXT NOT NULL, PRIMARY KEY(document_id, passage)
   );
   CREATE INDEX IF NOT EXISTS passages_text ON passages USING GIN(to_tsvector('english', title || ' ' || content));
-`);
+`, 'library:001');
 if (!production && !(await db.prepare('PRAGMA table_info(documents)').all()).some(column => column.name === 'searchable')) {
   await db.exec('ALTER TABLE documents ADD COLUMN searchable INTEGER NOT NULL DEFAULT 1');
 }
@@ -120,7 +120,7 @@ export async function editDocument(id, name, searchable, pages, pdf, original) {
   const title = documentTitle(name);
   if (typeof searchable !== 'boolean') throw new Error('Choose whether the document is searchable.');
   const replacement = pages ? prepareDocument(pages, pdf) : null;
-  const result = await db.transaction(async () => {
+  return db.transaction(async () => {
     const current = production ? await db.prepare('SELECT * FROM documents WHERE id=? FOR UPDATE').get(id) : await findDocument.get(id);
     if (!current) throw new Error('Document not found.');
     const hash = replacement?.hash ?? current.hash;
@@ -135,21 +135,21 @@ export async function editDocument(id, name, searchable, pages, pdf, original) {
     } else if (title !== current.title) {
       await updatePassageTitle.run(title, id);
     }
-    return { id, title, passages, searchable: Number(searchable), created: current.created, oldKey: original && original.key !== current.original_key ? current.original_key : null };
+    if (original && original.key !== current.original_key) await queueOriginalRemoval(current.original_key);
+    return { id, title, passages, searchable: Number(searchable), created: current.created };
   });
-  const { oldKey, ...view } = result;
-  await removeOriginal(oldKey);
-  return view;
 }
 
 export async function deleteDocument(id) {
   const row = await db.transaction(async () => {
     const current = production ? await db.prepare('SELECT * FROM documents WHERE id=? FOR UPDATE').get(id) : await findDocument.get(id);
     const deleted = (await removeDocument.run(id)).changes;
-    if (deleted) await removePassages.run(id);
+    if (deleted) {
+      await removePassages.run(id);
+      await queueOriginalRemoval(current.original_key);
+    }
     return deleted ? current : null;
   });
-  await removeOriginal(row?.original_key);
   return Boolean(row);
 }
 

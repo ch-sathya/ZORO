@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { pool, schemaQuery } from './database.mjs';
+import { database, pool, migrate } from './database.mjs';
 import { extractPdf } from './pdf.mjs';
-import { readOriginal, removeOriginal } from './uploads.mjs';
+import { cleanOriginals, queueOriginalRemoval, readOriginal } from './uploads.mjs';
 import { addDocument, editDocument } from './library.mjs';
 
-if (pool) await schemaQuery(`
+if (pool) await migrate('index-jobs:001', `
   CREATE TABLE IF NOT EXISTS index_jobs(
     id TEXT PRIMARY KEY, state TEXT NOT NULL, created BIGINT NOT NULL,
     input JSONB NOT NULL, result JSONB, error TEXT
@@ -19,33 +19,48 @@ export async function enqueueDocument(input) {
 export async function getDocumentJob(id) {
   return (await pool.query('SELECT id,state,result,error FROM index_jobs WHERE id=$1',[id])).rows[0];
 }
+const db = pool ? database() : null;
+
+async function failJob(id, key, error) {
+  await db.transaction(async () => {
+    await db.prepare("UPDATE index_jobs SET state='failed',error=? WHERE id=?")
+      .run(error.code === 'ENOENT' ? 'The uploaded file is missing.' : error.message, id);
+    await queueOriginalRemoval(key);
+  });
+}
+
 export function startIndexWorker() {
   let busy = false;
   setInterval(async () => {
     if (busy) return;
     busy = true;
     try {
+      await cleanOriginals().catch(() => console.error('Upload cleanup will retry.'));
       const job = (await pool.query("SELECT * FROM index_jobs WHERE state IN ('processing','queued') ORDER BY created LIMIT 1")).rows[0];
       if (!job) return;
       const {original,title,searchable,documentId} = job.input;
       await pool.query("UPDATE index_jobs SET state='processing' WHERE id=$1",[job.id]);
-      let result;
+      let pages;
+      const pdf = original.type === 'application/pdf';
       try {
         const bytes = await readOriginal(original.key);
-        const pdf = original.type === 'application/pdf';
-        const pages = pdf ? await extractPdf(bytes,AbortSignal.timeout(25000),true) : [new TextDecoder('utf-8',{fatal:true}).decode(bytes)];
-        if (pages.some(page=>page.includes('\0'))) throw new Error('Upload a UTF-8 text document.');
-        result = documentId ? await editDocument(documentId,title,searchable,pages,pdf,original)
-          : await addDocument(title,pages,pdf,original);
-        if (result.duplicate) await removeOriginal(original.key);
+        pages = pdf ? await extractPdf(bytes, AbortSignal.timeout(25000), true) : [new TextDecoder('utf-8', {fatal:true}).decode(bytes)];
+        if (pages.some(page => page.includes('\0'))) throw new Error('Upload a UTF-8 text document.');
       } catch (error) {
-        // Retain input on transient database failures so the next cycle can retry.
-        if (error.code && error.code !== 'ERR_ENCODING_INVALID_ENCODED_DATA') throw error;
-        await pool.query("UPDATE index_jobs SET state='failed',error=$1 WHERE id=$2",[error.message,job.id]);
-        await removeOriginal(original.key);
+        await failJob(job.id, original.key, error);
         return;
       }
-      await pool.query("UPDATE index_jobs SET state='done',result=$1 WHERE id=$2",[JSON.stringify(result),job.id]);
+      try {
+        await db.transaction(async () => {
+          const result = documentId ? await editDocument(documentId,title,searchable,pages,pdf,original)
+            : await addDocument(title,pages,pdf,original);
+          if (result.duplicate) await queueOriginalRemoval(original.key);
+          await db.prepare("UPDATE index_jobs SET state='done',result=? WHERE id=?").run(JSON.stringify(result), job.id);
+        });
+      } catch (error) {
+        if (error.code) throw error;
+        await failJob(job.id, original.key, error);
+      }
     } catch { console.error('Document indexing cycle failed.'); }
     finally { busy = false; }
   }, 1000);

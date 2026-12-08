@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { extractPdf } from './pdf.mjs';
 import { enqueueDocument, getDocumentJob } from './index-jobs.mjs';
 import { production, pool } from './database.mjs';
-import { authenticated, login, origin, getState, saveState } from './account.mjs';
+import { authenticated, login, origin, getState, revokeSession, saveState } from './account.mjs';
 import { readFile } from 'node:fs/promises';
 import { storeOriginal, removeOriginal, readOriginal } from './uploads.mjs';
 import { integrationStatus, calendarStatus, searchWeb } from './integrations.mjs';
@@ -59,6 +59,7 @@ function json(response, status, value) {
 }
 
 async function readBytes(request, limit) {
+  if (Number(request.headers['content-length']) > limit) throw new Error('The request is too large.');
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
@@ -244,6 +245,17 @@ async function chat(request, response) {
 async function route(request, response) {
   const path = request.url?.split('?')[0];
   response.setHeader('Referrer-Policy', 'no-referrer');
+  response.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  response.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+  if (production) {
+    response.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    response.setHeader('Cache-Control', 'no-store');
+    if (path !== '/runner.html') {
+      response.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:");
+    } else {
+      response.setHeader('Content-Security-Policy', "sandbox allow-scripts; frame-ancestors 'self'");
+    }
+  }
   response.setHeader('X-Content-Type-Options', 'nosniff');
   if (path === '/healthz') {
     if (pool) await pool.query('SELECT 1');
@@ -253,13 +265,20 @@ async function route(request, response) {
     return json(response, 403, { error: 'Invalid request origin.' });
   }
   if (production && request.method === 'POST' && path === '/api/login') {
-    const result = await login((await readJson(request)).password);
+    let body;
+    try { body = await readJson(request, 4096); }
+    catch { return json(response, 400, { error: 'Provide a valid password request.' }); }
+    const result = await login(body?.password);
     if (!result.cookie) return json(response, result.limited ? 429 : 401,
       { error: result.limited ? 'Wait a minute and try again.' : 'Invalid password.' });
     response.setHeader('Set-Cookie', result.cookie);
     return json(response, 200, { signedIn: true });
   }
-  if (!authenticated(request)) {
+  if (production && request.method === 'GET' && path === '/sign-in.js') {
+    response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+    return response.end(await readFile(new URL('./public/sign-in.js', import.meta.url)));
+  }
+  if (!(await authenticated(request))) {
     if (request.method === 'GET' && path === '/') {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return response.end(await readFile(new URL('./public/sign-in.html', import.meta.url)));
@@ -267,6 +286,7 @@ async function route(request, response) {
     return json(response, 401, { error: 'Sign in to Zoro first.' });
   }
   if (production && path === '/api/logout' && request.method === 'POST') {
+    await revokeSession(request);
     response.setHeader('Set-Cookie', '__Host-zoro=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
     return json(response, 200, { signedIn: false });
   }
@@ -297,7 +317,7 @@ async function route(request, response) {
       if (busy || response.destroyed) return;
       busy = true;
       try {
-        if (!authenticated(request)) return response.end();
+        if (!(await authenticated(request))) return response.end();
         const revisions = (await pool.query('SELECT kind, revision FROM owner_state ORDER BY kind')).rows;
         const data = JSON.stringify(revisions);
         if (data !== last) response.write('data: ' + data + '\n\n');

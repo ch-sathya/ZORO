@@ -124,6 +124,8 @@ window.zoroSync = (() => {
             if (revision <= states.get(kind).revision || queues.has(kind) || unsynced.has(kind) ||
                 kind === 'settings' && settingsConflict) continue;
             const latest = await read(kind);
+            if (latest.revision <= states.get(kind).revision || queues.has(kind) || unsynced.has(kind) ||
+                kind === 'settings' && settingsConflict) continue;
             if (apply(kind,latest.value) !== false) states.set(kind,latest);
             else setTimeout(() => refreshChats().catch(()=>{}),1000);
           }

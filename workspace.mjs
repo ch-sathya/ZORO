@@ -1,4 +1,4 @@
-import { database, pool, production } from './database.mjs';
+import { database, migrate, pool, production } from './database.mjs';
 import { randomUUID } from 'node:crypto';
 import { compatibleChat, selectProvider, upstream } from './providers.mjs';
 
@@ -23,7 +23,10 @@ const schema = `
   );
 `;
 await db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;'+schema,
-  schema.replaceAll('INTEGER', 'BIGINT'));
+  schema.replaceAll('INTEGER', 'BIGINT'), 'workspace:001');
+if (pool) await migrate('workspace:002', `
+  CREATE INDEX IF NOT EXISTS tasks_due_active ON tasks(due) WHERE state IN ('queued','running');
+`);
 
 const steps = {
   brief: ['Read calendar', 'Read notes and preferences', 'Build briefing', 'Save briefing'],

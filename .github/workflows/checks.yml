@@ -2,6 +2,7 @@ name: Zoro checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: |
           for file in *.mjs public/*.js scripts/*.mjs; do node --check "$file"; done
           bash -n scripts/backup.sh scripts/restore.sh
@@ -45,3 +47,54 @@ jobs:
           trap 'kill "$app" "$worker" 2>/dev/null || true; cat /tmp/zoro-app.log /tmp/zoro-worker.log' EXIT
           for attempt in {1..20}; do if curl -fsS http://localhost:3210/healthz; then break; fi; sleep 1; done
           npm test
+
+  release-images:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build and smoke-test release services
+        env:
+          POSTGRES_PASSWORD: fixture
+          ZORO_SESSION_SECRET: fixture-not-a-deployment-secret-123
+          ZORO_ORIGIN: https://localhost
+          ZORO_LOCAL_PORT: 3210
+          ZORO_TEST_URL: http://localhost:3210
+          ZORO_TEST_PASSWORD: fixture-password-long
+        run: |
+          export ZORO_PASSWORD_HASH="$(printf '%s' "$ZORO_TEST_PASSWORD" | node scripts/hash-password.mjs)"
+          trap 'docker compose logs --tail 40; docker compose down -v' EXIT
+          docker compose --profile search config --quiet
+          docker compose up -d --build --wait --wait-timeout 600
+          docker compose exec -T ollama ollama pull qwen2.5:3b
+          docker compose exec -T ollama ollama run qwen2.5:3b 'Say hello in one word.'
+          docker compose exec -T voice python - <<'PYVOICE'
+          import json
+          import urllib.request
+
+          for voice in ('af_heart', 'am_michael'):
+              data = json.dumps(dict(text='Zoro release check.', voice=voice, speed=1.1)).encode()
+              request = urllib.request.Request('http://127.0.0.1:8080/tts', data=data, headers={'Content-Type': 'application/json'})
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  assert response.read(12)[8:12] == b'WAVE'
+          PYVOICE
+          npm test
+          key=11111111-1111-4111-8111-111111111111
+          docker compose exec -T app sh -c 'printf "backup fixture" > "/var/zoro/uploads/$1"' sh "$key"
+          archive="$(scripts/backup.sh "$RUNNER_TEMP/zoro-backups" | tail -n1)"
+          scripts/restore.sh "$archive" --check
+          scripts/restore.sh "$archive" --replace
+          test "$(docker compose exec -T app cat "/var/zoro/uploads/$key")" = 'backup fixture'
+          test "$(docker compose exec -T db psql -At -U zoro -d zoro -c "SELECT value->'profile'->>'name' FROM owner_state WHERE kind='settings'")" = 'Test owner'
+          docker compose --profile search pull search
+          docker tag "$(docker compose images -q voice)" zoro-voice:release
+          for image in zoro-local:1 zoro-voice:release postgres:16-bookworm ollama/ollama:0.6.8 \
+            searxng/searxng@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v zoro-trivy:/root/.cache/ \
+              aquasec/trivy:0.69.3 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"
+          done
