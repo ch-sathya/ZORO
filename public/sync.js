@@ -116,6 +116,7 @@ window.zoroSync = (() => {
         const state = await read(kind);
         states.set(kind,state);
         apply(kind,state.value);
+        if (kind === 'settings' && state.value.interface) showSidebar(interfacePrefs.sidebar === 'open' && !sidebarCompact.matches);
       }
       initialized = true;
       show('Synced');

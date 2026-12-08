@@ -75,6 +75,8 @@ export async function saveState(kind, body) {
       interface: {
         theme: ['light','system'].includes(input.interface?.theme) ? input.interface.theme : 'dark',
         font: ['serif','large'].includes(input.interface?.font) ? input.interface.font : 'sans',
+        sidebar: input.interface?.sidebar === 'open' ? 'open' : 'closed',
+        sound: input.interface?.sound === 'silent' ? 'silent' : 'device',
         motion: input.interface?.motion === 'reduce' ? 'reduce' : 'system',
         language: str(input.interface?.language,40), style:str(input.interface?.style,40),
         instructions:str(input.interface?.instructions,1500),

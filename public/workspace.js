@@ -171,7 +171,7 @@ const workspaceUI = (() => {
               (task.kind !== 'reminder' && !task.goal.startsWith('Daily briefing · '))) continue;
           try { new Notification(task.kind === 'reminder' ? 'Oni reminder' : 'Oni briefing ready', {
             body: task.kind === 'reminder' ? task.goal : 'Open Activity to read your daily briefing.',
-            tag: task.id,
+            tag: task.id, silent: interfacePrefs.sound === 'silent' ? true : undefined,
           }); } catch { /* Activity still shows the scheduled result. */ }
         }
       }
@@ -495,7 +495,7 @@ const workspaceUI = (() => {
     updateActivityStatus();
   };
 
-  return { workflow, run, refresh, closeActivity: returnFocus => showActivity(false, returnFocus), importNotes, openCodeFile, saveReply, hasWork: () => current.tasks.some(task => task.state === 'running'),
+  return { openWorkspace, workflow, run, refresh, closeActivity: returnFocus => showActivity(false, returnFocus), importNotes, openCodeFile, saveReply, hasWork: () => current.tasks.some(task => task.state === 'running'),
     needsApproval: () => Boolean(proposed) };
 })();
 window.zoroWorkspace = workspaceUI;

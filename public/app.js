@@ -8,7 +8,7 @@ const notes = read(localStorage, 'zoro.notes', []);
 let voiceOptions = read(localStorage, 'zoro.voice', { voice:'af_heart', speed:1 });
 let profile = read(localStorage, 'zoro.profile', {});
 let privacy = { history: true, memory: true, ...read(localStorage, 'zoro.privacy', {}) };
-const stored = read(sessionStorage, 'zoro.prefs', {});
+const stored = read(sessionStorage, 'zoro.prefs', read(localStorage, 'oni.providers', {}));
 const prefs = stored.profiles ? stored : {
   ...(stored.key || stored.model ? { provider: 'openai' } : {}),
   profiles: { openai: stored },
@@ -17,7 +17,7 @@ const prefs = stored.profiles ? stored : {
 delete prefs.key;
 for (const entry of Object.values(prefs.profiles)) delete entry.key;
 sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
-const interfaceDefaults = {theme:'dark', font:'sans', motion:'system', style:'', language:'', instructions:''};
+const interfaceDefaults = {theme:'dark', font:'sans', motion:'system', sidebar:'closed', sound:'device', style:'', language:'', instructions:''};
 let interfacePrefs = {...interfaceDefaults, ...read(localStorage, 'oni.interface', {})};
 const lightDevice = matchMedia('(prefers-color-scheme: light)');
 function applyInterface() {
@@ -109,6 +109,11 @@ function persist() {
 }
 window.addEventListener('storage', event => {
   if (event.storageArea !== localStorage) return;
+  if (event.key === 'oni.interface' && !server.account) {
+    interfacePrefs = {...interfaceDefaults, ...read(localStorage, 'oni.interface', {})};
+    applyInterface();
+    return;
+  }
   if (event.key === 'zoro.profile') {
     profile = read(localStorage, 'zoro.profile', {});
     renderProfile();
@@ -280,6 +285,24 @@ $('profile-form').onsubmit = async event => {
     $('profile-feedback').textContent = 'Profile and privacy settings saved.';
   } catch (error) { $('profile-feedback').textContent = error.message; }
 };
+$('clear-history').onclick = async () => {
+  if (!conversations.length) { $('profile-feedback').textContent = 'History is empty.'; return; }
+  if (!window.confirm('Delete every conversation, including archived chats? This cannot be undone.')) return;
+  if (pending) stopResponse();
+  dismissUndo();
+  conversations.length = 0;
+  chatDrafts.clear();
+  selectedChat = undefined;
+  newChat();
+  try {
+    await window.zoroSync?.save('chats');
+    $('profile-feedback').textContent = 'Conversation history cleared.';
+  } catch (error) { $('profile-feedback').textContent = error.message; }
+};
+$('pref-notifications').onclick = () => {
+  $('preferences').close();
+  window.zoroWorkspace.openWorkspace('routines');
+};
 $('profile-export').onclick = async () => {
   let data = { profile, privacy: { ...privacy, documentRetrieval: window.zoroLibrary?.enabled() ?? true },
     chats: conversations.filter(chat => !chat.temporary) };
@@ -378,6 +401,12 @@ function addMessage(role, value, source, message) {
   }
   if (message) {
     const chat = active;
+    if (message.interrupted) {
+      const status = document.createElement('small');
+      status.className = 'context-note';
+      status.textContent = 'Partial reply · ' + message.interrupted;
+      article.append(status);
+    }
     if (message.contextReduced) {
       const context = document.createElement('small');
       context.className = 'context-note';
@@ -423,6 +452,17 @@ function addMessage(role, value, source, message) {
       if (!pending && message === chat.messages.at(-1)) actions.append(control('Retry reply', () => retryLast(chat)));
     } else if (!pending) {
       actions.append(control('Edit message', () => openEdit(chat, message)));
+    }
+    if (actions.children.length > 3) {
+      const more = document.createElement('details');
+      more.className = 'message-more';
+      const summary = document.createElement('summary');
+      summary.textContent = 'More actions';
+      more.append(summary);
+      for (const button of [...actions.children]) {
+        if (['Read aloud', 'Save note', 'Share'].includes(button.textContent)) more.append(button);
+      }
+      if (more.children.length > 1) actions.append(more);
     }
     if (actions.children.length) article.append(actions);
   }
@@ -662,6 +702,7 @@ $('config').onsubmit = async event => {
   sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
   voiceOptions = { voice:$('voice-choice').value, speed:Number($('voice-speed').value), style:$('voice-style').value };
   localStorage.setItem('zoro.voice', JSON.stringify(voiceOptions));
+  if (!server.account) localStorage.setItem('oni.providers', JSON.stringify(prefs));
   updateStatus();
   $('connection-result').textContent = 'Saving…';
   try {
@@ -696,7 +737,13 @@ function setAttachment(value) {
   remove.textContent = '×';
   remove.setAttribute('aria-label', 'Remove attachment');
   remove.onclick = () => setAttachment(null);
-  area.append(value.name, remove);
+  const preview = document.createElement('details');
+  const name = document.createElement('summary');
+  name.textContent = value.name;
+  const excerpt = document.createElement('pre');
+  excerpt.textContent = value.content.slice(0, 2000);
+  preview.append(name, excerpt);
+  area.append(preview, remove);
 }
 $('attach').onclick = () => $('file').click();
 $('file').onchange = async () => {
@@ -713,6 +760,28 @@ $('compose').addEventListener('drop', event => {
   if (event.dataTransfer.files.length !== 1) return announce('Attach one file at a time.');
   attachFile(event.dataTransfer.files[0]);
 });
+function extractAttachment(file, signal) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const abort = () => request.abort();
+    request.open('POST', '/api/pdf');
+    request.responseType = 'json';
+    request.setRequestHeader('Content-Type', 'application/pdf');
+    request.upload.onprogress = event => {
+      if (event.lengthComputable) announce('Uploading PDF · ' + Math.round(event.loaded * 100 / event.total) + '%');
+    };
+    request.upload.onload = () => announce('Extracting PDF text…');
+    request.onload = () => {
+      if (request.status === 200 && typeof request.response?.text === 'string') resolve(request.response);
+      else reject(new Error(request.response?.error || 'Could not extract PDF text.'));
+    };
+    request.onerror = () => reject(new Error('PDF upload failed. Check the connection and retry.'));
+    request.onabort = () => reject(new DOMException('Upload canceled.', 'AbortError'));
+    request.onloadend = () => signal.removeEventListener('abort', abort);
+    signal.addEventListener('abort', abort, {once:true});
+    request.send(file);
+  });
+}
 async function attachFile(file) {
   if (!file) return;
   if (file.type.startsWith('image/')) return announce('This chat accepts text and searchable PDFs. Image input is unavailable.');
@@ -724,11 +793,7 @@ async function attachFile(file) {
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
       if (file.size > 8_000_000) return announce('Choose a PDF under 8 MB.');
       announce('Extracting PDF text…');
-      const response = await fetch('/api/pdf', {
-        method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file, signal: controller.signal,
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      const result = await extractAttachment(file, controller.signal);
       if (controller.signal.aborted) return;
       setAttachment({ name: file.name, content: result.text });
       announce(result.truncated ? 'PDF attached. Text limited to 48,000 characters.' : 'PDF attached. Text extracted from up to 20 pages.');
@@ -899,6 +964,10 @@ async function requestReply(chat, mode) {
     if (voiceEnabled && active === chat && !streamedSpeech) speak(result.reply);
   } catch (failure) {
     if (voiceEnabled) stopVoice();
+    if (streamedText && conversations.includes(chat)) {
+      chat.messages.push({role:'assistant', content:streamedText, interrupted:controller.signal.aborted ? 'Stopped' : 'Connection interrupted'});
+      persist();
+    }
     if (controller.signal.aborted && conversations.includes(chat)) error = { chat, mode, message: 'Response stopped.' };
     else if (conversations.includes(chat)) error = { chat, mode, message: failure.message };
   } finally {
@@ -1016,7 +1085,7 @@ $('sidebar').addEventListener('click', event => {
 });
 sidebarCompact.addEventListener('change', syncDrawers);
 activityCompact.addEventListener('change', syncDrawers);
-showSidebar(false);
+showSidebar(interfacePrefs.sidebar === 'open' && !sidebarCompact.matches);
 
 const visualViewport = window.visualViewport;
 if (visualViewport) {

@@ -407,3 +407,9 @@ body:not(.collapsed) main>header #reopen{
 .token.comment{color:var(--muted);font-style:italic}
 [data-theme=light] :is(.token.keyword,.token.tag,.token.boolean){color:#713b74}
 [data-theme=light] :is(.token.string,.token.attr-value){color:#315d34}
+#attachment details{min-width:0;flex:1}
+#attachment summary{cursor:pointer;overflow-wrap:anywhere}
+#attachment pre{max-height:9rem;overflow:auto;white-space:pre-wrap}
+#settings-about a{color:var(--text);text-underline-offset:3px}
+.message-more summary{cursor:pointer;padding:4px;color:var(--muted)}
+.message-more[open]{flex-basis:100%}

@@ -76,6 +76,7 @@
       <label><input type="checkbox" id="privacy-docs"><span>Use document retrieval<small>Allows matching excerpts to be sent to the model you select.</small></span></label>
       <label><input type="checkbox" id="privacy-memory"><span>Personalize chat with saved preferences<small>Controls whether workspace preferences are included in model-generated chat replies.</small></span></label>
     </fieldset>
+    <button type="button" class="danger" id="clear-history">Clear conversation history</button>
     <div class="settings-actions"><button type="submit" class="save">Save profile &amp; privacy</button><button type="button" class="secondary" id="profile-export">Export profile and chats</button></div>
   </form>
   <p id="profile-feedback" role="status"></p>
@@ -167,6 +168,7 @@
       <button type="button" data-settings-panel="settings-notes" aria-controls="settings-notes" aria-pressed="false">Agent notes</button>
       <button type="button" data-settings-panel="settings-capabilities" aria-controls="settings-capabilities" aria-pressed="false">Capabilities</button>
       <button type="button" data-settings-panel="settings-interface" aria-controls="settings-interface" aria-pressed="false">Preferences</button>
+      <button type="button" data-settings-panel="settings-about" aria-controls="settings-about" aria-pressed="false">About &amp; help</button>
       <button type="button" id="settings-profile">Profile &amp; privacy</button>
       <button type="button" id="sign-out" hidden>Sign out</button>
     </nav>
@@ -181,7 +183,7 @@
     <label><input type="radio" name="provider" value="compatible"><span>Compatible API</span></label>
   </fieldset>
   <p id="provider-hint"></p>
-  <label>Model<input id="model" list="model-options" required maxlength="200" autocomplete="off" placeholder="Model ID"></label>
+  <label>Model<input id="model" list="model-options" maxlength="200" autocomplete="off" placeholder="Model ID"></label>
   <datalist id="model-options"></datalist>
   <label class="tool-toggle" id="tools-label" hidden><input id="tools" type="checkbox"> Enable Agent note tools for this model</label>
   <button type="button" class="secondary" id="discover">Find models</button>
@@ -217,10 +219,20 @@
         <label>Theme<select id="pref-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
         <label>Chat font<select id="pref-font"><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="large">Large sans serif</option></select></label>
         <label>Motion<select id="pref-motion"><option value="system">Follow device</option><option value="reduce">Reduce motion</option></select></label>
+        <label>Desktop sidebar at launch<select id="pref-sidebar"><option value="closed">Closed</option><option value="open">Open</option></select></label>
+        <label>Notification sound<select id="pref-sound"><option value="device">Device default</option><option value="silent">Silent</option></select></label>
+        <button type="button" class="secondary" id="pref-notifications">Manage reminder notifications</button>
         <label>Response style<select id="pref-style"><option value="">Default</option><option>Concise</option><option>Detailed</option></select></label>
         <label>Response language<select id="pref-language"><option value="">Match my message</option><option>English</option><option>Hindi</option><option>Telugu</option><option>Spanish</option></select></label>
         <label>Custom instructions<textarea id="pref-instructions" rows="3" maxlength="1500"></textarea></label>
         <button type="button" class="secondary" id="pref-reset">Reset these preferences</button>
+      </section>
+      <section id="settings-about" hidden>
+        <h3>Oni 1.0.0</h3>
+        <p>Messages and selected document excerpts go to the model provider you choose. Enabling Web also sends the search query to your configured search service. Use Profile &amp; privacy to manage history, memory and exports.</p>
+        <p>This is a self-hosted assistant. Your host manages access, backups and data retention. Remote model and search services apply their own terms.</p>
+        <p><a href="https://github.com/ch-sathya/ZORO#readme" target="_blank" rel="noopener noreferrer">Setup and troubleshooting</a></p>
+        <p><a href="https://github.com/ch-sathya/ZORO/blob/main/deploy/README.md#change-the-owner-password" target="_blank" rel="noopener noreferrer">Change the owner password on your server</a></p>
       </section>
       <section id="settings-notes" hidden aria-labelledby="settings-notes-title">
         <h3 id="settings-notes-title">Agent notes</h3>

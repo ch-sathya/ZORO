@@ -110,3 +110,11 @@ If a local compatible model rejects a long chat, Oni retries with recent context
 Open **Profile & privacy** from the sidebar profile or Settings. The display name, workspace label and privacy settings live in the current browser. You can turn off browser history for new chat turns, disable document retrieval, or keep workspace preferences out of model-generated chat replies. Temporary chats disappear on reload. Workspace notes, documents, and tasks are managed separately. The profile export contains profile details, privacy preferences, and saved chats.
 
 Use **Edit** in Documents to rename a document, replace its file, or exclude it from retrieval. In Workspace, you can edit notes, calendar events, saved preferences and daily routine times. Delete a chat from its options menu and use **Undo** within 12 seconds if needed.
+
+## Chat and interface preferences
+
+Use the chat options menu to rename, pin, archive, restore, export or delete a conversation. The sidebar Archive button switches between active and archived history. Editing an earlier message replaces that turn and its subsequent replies. A stopped stream keeps the text already received. Compatible providers can stream ordinary chat. Agent tool calls and OpenAI Responses use the completed response.
+
+**Settings → Preferences** controls theme, chat font, desktop sidebar, motion, notification sound, and response instructions. Save applies the changes. Reset loads defaults into the form, and closing without saving discards edits. The response language applies to model replies. The interface language is English. Reminder permission is managed per browser. This single-owner installation has no email account or email delivery service.
+
+The chat composer accepts one UTF-8 text file or searchable PDF by selection or drop. Open the attachment name to preview extracted text. The current provider interface sends text to the model. It does not send image pixels.

@@ -22,7 +22,11 @@ On an always-on Linux machine, install Docker Compose, Node.js 24 for the local 
 
 An 8 GB RAM CPU machine is a starting point for a single user with a small quantized Ollama model. Reserve at least 20 GB of free space for images, build layers and model caches, plus space for documents and backups. Measure voice and chat latency with your actual CPU and model.
 
-The app and worker store owner settings, chat history, notes, events, routines, tasks, documents, passages and indexing jobs in PostgreSQL. Original files are held in a private volume and downloaded through the authenticated app. Temporary chats stay in tab memory. Provider keys entered interactively remain in tab session storage. Production chat changes use versioned saves and remote devices receive revision updates through an event stream.
+The app and worker store owner settings, chat history, notes, events, routines, tasks, documents, passages and indexing jobs in PostgreSQL. Original files are held in a private volume and downloaded through the authenticated app. Temporary chats stay in tab memory. Provider keys come from server environment variables. Production chat changes use versioned saves and remote devices receive revision updates through an event stream.
+
+## Change the owner password
+
+Generate a replacement Argon2id hash with the password helper in step 2. Replace the hash in the private server environment and run `docker compose up -d --force-recreate app worker`. The new hash invalidates existing sign-in cookies. Sign in again on each device.
 
 ## Optional integrations
 
