@@ -181,8 +181,8 @@ main>footer{padding:0 0 8px}
 }
 
 /* Zoro's flat brand mark and navigation. */
-.dragon-mark{color:var(--text);width:24px;height:24px}
-.welcome-panel .dragon-mark{width:62px;height:62px}
+.oni-mark{color:var(--text);width:24px;height:24px}
+.welcome-panel .oni-mark{width:62px;height:62px}
 #sidebar .brand{gap:7px}
 .sidebar-tools{display:grid;gap:2px;margin-top:7px}
 #sidebar .sidebar-tools .settings{padding-inline:8px}
@@ -205,12 +205,12 @@ main>footer{padding:0 0 8px}
 .settings-footer .save{margin:0;flex:none}
 .settings-footer #connection-result{min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){
-  .welcome-panel .dragon-mark{width:50px;height:50px}
+  .welcome-panel .oni-mark{width:50px;height:50px}
   .settings-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .settings-nav{display:flex;flex-wrap:wrap;gap:2px;border-right:0;border-bottom:1px solid var(--line);padding:5px}
   .settings-nav :is(a,button){width:auto}
   .settings-content{padding:12px}
 }
 @media(max-height:480px){
-  .welcome-panel .dragon-mark{width:40px;height:40px}
+  .welcome-panel .oni-mark{width:40px;height:40px}
 }
