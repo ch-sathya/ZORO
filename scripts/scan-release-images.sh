@@ -5,9 +5,14 @@ report_dir="$(realpath -m "${1:?report directory required}")"
 mkdir -p "$report_dir"
 work_dir="$(mktemp -d)"
 container=
+remove_runtime() {
+  chmod -R u+rwX "$work_dir"
+  find "$work_dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+}
 cleanup() {
   if [ -n "$container" ]; then docker rm -v "$container" >/dev/null || true; fi
-  rm -rf -- "$work_dir"
+  remove_runtime
+  rmdir "$work_dir"
 }
 trap cleanup EXIT
 
@@ -28,7 +33,7 @@ for image in $images; do
   docker rm -v "$container" >/dev/null
   container=
   scan rootfs /scan > "$report_dir/$name.runtime.json"
-  find "$work_dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+  remove_runtime
   for report in "$report_dir/$name.image.json" "$report_dir/$name.runtime.json"; do
     count="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length' "$report")"
     printf '%s: %s high or critical findings\n' "$(basename "$report")" "$count"
