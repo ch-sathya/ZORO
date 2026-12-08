@@ -1,4 +1,4 @@
-# Self-host Zoro
+# Self-host Oni
 
 The production setup uses PostgreSQL, a durable worker, Ollama, Kokoro ONNX and Whisper. All containers are private except a loopback web port. A separate owner sign-in protects the app and its API.
 
@@ -10,7 +10,7 @@ On an always-on Linux machine, install Docker Compose, Node.js 24 for the local 
 2. Set two independently generated values from `openssl rand -hex 32` as `POSTGRES_PASSWORD` and `ZORO_SESSION_SECRET`. Run the following in Bash and copy the resulting Argon2id hash between the single quotes in `ZORO_PASSWORD_HASH`.
 
    ```sh
-   read -rs -p 'Zoro password: ' zoro_password
+   read -rs -p 'Oni password: ' zoro_password
    printf '%s' "$zoro_password" | node scripts/hash-password.mjs
    unset zoro_password
    chmod 600 .env
@@ -48,7 +48,7 @@ Omit the JSON argument when there is no browser export. Import preserves existin
 `scripts/backup.sh /absolute/backup/path` briefly stops app and worker writes, then archives PostgreSQL and uploads with checksums. Put it on your host's daily scheduler and protect the backup directory. For example, use a daily cron entry at 03:20 in the host timezone:
 
 ```cron
-20 3 * * * /absolute/path/to/ZORO/scripts/backup.sh /absolute/private/zoro-backups
+20 3 * * * /absolute/path/to/ONI/scripts/backup.sh /absolute/private/zoro-backups
 ```
 
 Validate an archive with `scripts/restore.sh /path/to/backup.tar.gz --check`. Rehearse a full restore on a separate deployment using `--replace` before using it on your live instance. The restore replaces database state and the upload volume. Keep a separate copy of `.env` in secure storage.

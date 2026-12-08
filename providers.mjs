@@ -58,7 +58,7 @@ export async function upstream(provider, endpoint, body, cancellation) {
     signal: cancellation ? AbortSignal.any([timeout, cancellation]) : timeout,
   }).catch(() => {
     throw new Error(provider.id === 'openai' ? 'Could not reach OpenAI. Try again.' :
-      'Could not reach ' + provider.name + '. Check that the model server is running where Zoro can reach it.');
+      'Could not reach ' + provider.name + '. Check that the model server is running where Oni can reach it.');
   });
 
   if (response.ok) return body?.stream ? response : response.json();

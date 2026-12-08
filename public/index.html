@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Oni — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="oni" viewBox="0 0 64 64">
@@ -22,7 +22,7 @@
 <symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
 </defs></svg>
 <aside id="sidebar">
-  <div class="brand"><svg class="oni-mark" aria-hidden="true"><use href="#oni"/></svg><strong class="wordmark">ZORO</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
+  <div class="brand"><svg class="oni-mark" aria-hidden="true"><use href="#oni"/></svg><strong class="wordmark">ONI</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
   <button class="new" id="new"><svg><use href="#plus"/></svg> New chat <kbd>⌘ K</kbd></button>
   <label class="chat-search"><svg><use href="#search"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats"></label>
   <nav class="sidebar-tools" aria-label="Workspace tools">
@@ -39,11 +39,11 @@
   <section id="welcome">
     <div class="welcome-panel">
       <svg class="oni-mark" aria-hidden="true"><use href="#oni"/></svg>
-      <h1>What’s the mission<span>?</span></h1>
+      <h1>Achieve the <span>impossible</span></h1>
     </div>
   </section>
   <section id="thread" aria-label="Conversation" hidden></section><div id="chat-toast" class="chat-toast" hidden><span id="chat-toast-message" role="status"></span><button type="button" class="secondary" id="chat-undo">Undo</button></div>
-  <footer><form id="compose"><div id="attachment" hidden></div><textarea id="prompt" rows="1" enterkeyhint="send" placeholder="Ask Zoro anything..." aria-label="Message Zoro"></textarea><div class="actions"><div><button class="icon" type="button" id="attach" aria-label="Attach a file"><svg><use href="#clip"/></svg></button><button type="button" id="web-search" class="status" aria-pressed="false" hidden>Web</button><input id="file" type="file" accept=".pdf,.txt,.md,.csv,.json,.js,.mjs,.cjs,.ts,.py,.html,.css,.xml,.yaml,.yml,.log,text/*,application/pdf" hidden><select id="mode" aria-label="Response mode"><option>Auto</option><option>Reason</option><option>Code</option><option>Agent</option></select><button class="status" type="button" id="library-toggle" aria-pressed="true" title="Use document library"><svg><use href="#documents"/></svg><span>Docs</span></button></div><div><button class="secondary" type="button" id="stop-response" hidden>Stop</button><button class="icon" type="button" id="mic-button" aria-label="Dictate message"><svg><use href="#mic"/></svg></button><button class="send" type="submit" aria-label="Send message"><svg><use href="#arrow"/></svg></button></div></div></form>
+  <footer><form id="compose"><div id="attachment" hidden></div><textarea id="prompt" rows="1" enterkeyhint="send" placeholder="Ask Oni anything..." aria-label="Message Oni"></textarea><div class="actions"><div><button class="icon" type="button" id="attach" aria-label="Attach a file"><svg><use href="#clip"/></svg></button><button type="button" id="web-search" class="status" aria-pressed="false" hidden>Web</button><input id="file" type="file" accept=".pdf,.txt,.md,.csv,.json,.js,.mjs,.cjs,.ts,.py,.html,.css,.xml,.yaml,.yml,.log,text/*,application/pdf" hidden><select id="mode" aria-label="Response mode"><option>Auto</option><option>Reason</option><option>Code</option><option>Agent</option></select><button class="status" type="button" id="library-toggle" aria-pressed="true" title="Use document library"><svg><use href="#documents"/></svg><span>Docs</span></button></div><div><button class="secondary" type="button" id="stop-response" hidden>Stop</button><button class="icon" type="button" id="mic-button" aria-label="Dictate message"><svg><use href="#mic"/></svg></button><button class="send" type="submit" aria-label="Send message"><svg><use href="#arrow"/></svg></button></div></div></form>
       <div class="launcher" id="quick-actions" role="group" aria-label="Quick actions">
         <div class="cards">
           <button type="button" class="launcher-card" data-open="documents"><span class="launcher-icon"><svg><use href="#documents"/></svg></span><span class="launcher-caption"><strong>Documents</strong></span></button>
@@ -53,7 +53,7 @@
           <button type="button" class="launcher-card" data-open="studio"><span class="launcher-icon"><svg><use href="#panel"/></svg></span><span class="launcher-caption"><strong>Code Studio</strong></span></button>
         </div>
       </div>
-    <div class="compose-caption"><span id="runtime" hidden></span><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Zoro can make mistakes. Check important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
+    <div class="compose-caption"><span id="runtime" hidden></span><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Oni can devour you. Be careful with important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
 </main>
 <button type="button" id="drawer-backdrop" tabindex="-1" aria-label="Close panel" hidden></button>
 <section id="activity" aria-label="Task activity" hidden>
@@ -173,7 +173,7 @@
     <div class="settings-content">
       <section id="settings-model" aria-labelledby="settings-model-title">
         <h3 id="settings-model-title">Model</h3>
-  <p>Choose the model Zoro uses for chat and voice.</p>
+  <p>Choose the model Oni uses for chat and voice.</p>
   <fieldset class="provider-options">
     <legend>Model provider</legend>
     <label><input type="radio" name="provider" value="openai"><span>OpenAI</span></label>
@@ -189,7 +189,7 @@
       </section>
       <section id="settings-voice" class="wake-setting" aria-labelledby="settings-voice-title">
         <h3 id="settings-voice-title">Voice</h3><label>Playback voice<select id="voice-choice"><option value="af_heart">Kokoro · Heart</option><option value="am_michael">Kokoro · Michael</option><option value="piper">Piper · Joe</option></select></label><label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label><button type="button" class="secondary" id="voice-sample">Play sample</button><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label>
-  <button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Zoro”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
+  <button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Oni”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
   <details class="note-list" id="settings-notes"><summary>Agent notes</summary><div id="notes"></div></details>
     </div>
   </div>

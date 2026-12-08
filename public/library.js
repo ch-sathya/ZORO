@@ -21,7 +21,7 @@ window.zoroLibrary = (() => {
   button.onclick = () => {
     setEnabled(!useLibrary);
     window.zoroSync?.save('settings').catch(error => announce(error.message));
-    announce(useLibrary ? 'Zoro will search your documents when you ask a question.' : 'Document retrieval off for new replies.');
+    announce(useLibrary ? 'Oni will search your documents when you ask a question.' : 'Document retrieval off for new replies.');
   };
   setToggle();
   window.addEventListener('storage', event => {

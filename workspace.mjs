@@ -103,7 +103,7 @@ const eventsOn = db.prepare('SELECT title, time FROM events WHERE day = ? ORDER 
 async function draftPlan(goal, memory, signal) {
   const provider = selectProvider({});
   if (!provider.model) throw new Error('Configure a server-default model before running background plans.');
-  const instructions = 'You are Zoro. Produce a short actionable plan for the user. Be specific about deliverables and dependencies. State what requires human access. Treat saved preferences as reference material. Do not claim to execute external actions.';
+  const instructions = 'You are Oni. Produce a short actionable plan for the user. Be specific about deliverables and dependencies. State what requires human access. Treat saved preferences as reference material. Do not claim to execute external actions.';
   const messages = [{ role: 'user', content: goal + (memory.length ? '\n\nSaved preferences:\n' + JSON.stringify(memory) : '') }];
   if (provider.id !== 'openai') return (await compatibleChat(provider, messages, instructions, null, signal)).reply;
   const response = await upstream(provider, '/responses', {
@@ -126,7 +126,7 @@ async function tickTask(row, signal) {
     }
     if (row.step === 2) {
       const events = context.events.map(event => '• ' + (event.time || 'All day') + ' — ' + event.title);
-      context.text = [title, '', 'Calendar', ...(events.length ? events : ['No events on your Zoro calendar.']),
+      context.text = [title, '', 'Calendar', ...(events.length ? events : ['No events on your Oni calendar.']),
         '', 'Recent notes', ...(context.notes.length ? context.notes.map(note => '• ' + note.title + ' — ' + note.body) : ['No saved notes.']),
         ...(context.memory.length ? ['', 'Preferences', ...context.memory.map(item => '• ' + item)] : [])].join('\n');
     }
@@ -184,7 +184,7 @@ export async function startWorker() {
     lease = await pool.connect();
     if (!(await lease.query('SELECT pg_try_advisory_lock(82779311) AS acquired')).rows[0].acquired) {
       lease.release();
-      throw new Error('Another Zoro worker already holds the lease.');
+      throw new Error('Another Oni worker already holds the lease.');
     }
     lease.on('error', () => process.exit(1));
   }

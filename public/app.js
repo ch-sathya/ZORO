@@ -16,8 +16,8 @@ const prefs = stored.profiles ? stored : {
 const providerNames = { openai: 'OpenAI', ollama: 'Ollama', compatible: 'Compatible API' };
 const providerHints = {
   openai: 'Use an OpenAI API key. Keys entered here stay in this tab session.',
-  ollama: 'Reads models from the Ollama server reachable by Zoro. Start Ollama and pull a model first.',
-  compatible: 'Use an OpenAI-compatible endpoint such as LM Studio, llama.cpp, or vLLM. Zoro’s server sets the API base URL.',
+  ollama: 'Reads models from the Ollama server reachable by Oni. Start Ollama and pull a model first.',
+  compatible: 'Use an OpenAI-compatible endpoint such as LM Studio, llama.cpp, or vLLM. Oni’s server sets the API base URL.',
 };
 let active = conversations.find(chat => chat.id === sessionStorage.getItem('zoro.active'));
 let attached = null;
@@ -167,7 +167,7 @@ $('chat-pin').onclick = () => {
 $('chat-export').onclick = () => {
   if (!selectedChat) return;
   const body = '# ' + selectedChat.title + '\n\n' + selectedChat.messages.map(item =>
-    '## ' + (item.role === 'user' ? 'You' : 'Zoro') + '\n\n' + (item.display ?? item.content)).join('\n\n');
+    '## ' + (item.role === 'user' ? 'You' : 'Oni') + '\n\n' + (item.display ?? item.content)).join('\n\n');
   const url = URL.createObjectURL(new Blob([body], { type: 'text/markdown;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
@@ -327,7 +327,7 @@ function addMessage(role, value, source, message) {
   if (role === 'assistant') {
     const title = document.createElement('strong');
     title.className = 'reply-heading';
-    title.textContent = 'ZORO';
+    title.textContent = 'ONI';
     if (source) {
       const model = document.createElement('small');
       model.textContent = source;
@@ -461,7 +461,7 @@ function updateStatus() {
   $('status').title = ready ? (model || 'gpt-4.1-mini') : 'Configure a model';
   $('runtime').hidden = !ready;
   $('runtime').textContent = model || 'gpt-4.1-mini';
-  const inputEngine = server.speech?.transcribe ? 'English transcription runs on the Zoro server.' : 'Transcription uses your browser.';
+  const inputEngine = server.speech?.transcribe ? 'English transcription runs on the Oni server.' : 'Transcription uses your browser.';
   const outputEngine = server.speech?.voice ? ' Playback voice: ' + server.speech.voice + '.' : ' Playback uses your browser voice.';
   $('voice-engine').textContent = inputEngine + outputEngine;
   $('voice-file').disabled = !server.speech?.transcribe;
@@ -579,7 +579,7 @@ $('config').onsubmit = async event => {
 $('voice-sample').onclick = () => {
   const output = $('voice-output');
   $('preferences').close();
-  window.zoroVoice.play('Hello. I’m Zoro, your personal assistant.', output,
+  window.zoroVoice.play('I’m Oni. Let’s tackle something impossible.', output,
     () => announce('Press Play to hear the sample.'), {voice:$('voice-choice').value,speed:Number($('voice-speed').value)})
     .catch(error => announce(error.message));
 };
@@ -676,7 +676,7 @@ async function readReplyStream(response, signal) {
       speaking = true;
       updateActivityStatus();
       streamingSpeech = window.zoroVoice.play(segments(),$('voice-output'),
-        ()=>announce('Press Play to hear Zoro’s reply.'),voiceOptions).catch(()=>{
+        ()=>announce('Press Play to hear Oni’s reply.'),voiceOptions).catch(()=>{
         announce('Spoken playback is unavailable. You can read the reply in chat.');
       }).finally(()=>{
         speaking = false;
@@ -732,7 +732,7 @@ async function requestReply(chat, mode) {
   if (recording || transcribing) { recognition?.abort(); clearRecording(); }
   if (voiceEnabled) {
     recognition?.abort();
-    announce('Zoro is thinking…');
+    announce('Oni is thinking…');
   }
   error = null;
   render();
@@ -940,7 +940,7 @@ function speak(reply) {
   const text = reply.replace(/```[\s\S]*?```/g, 'I’ve included a code block in the chat.').replace(/[*#_`]/g, '');
   const turn = ++speechTurn;
   speaking = true;
-  announce('Zoro is speaking…');
+  announce('Oni is speaking…');
   updateActivityStatus();
   function stopSpeaking() {
     if (turn !== speechTurn) return;
@@ -971,7 +971,7 @@ function speak(reply) {
     window.speechSynthesis.speak(utterance);
   }
   if (!server.speech?.synthesize) return browserSpeech();
-  window.zoroVoice.play(text, $('voice-output'), () => announce('Press Play to hear Zoro’s reply.'), voiceOptions)
+  window.zoroVoice.play(text, $('voice-output'), () => announce('Press Play to hear Oni’s reply.'), voiceOptions)
     .then(stopSpeaking).catch(() => { if (turn === speechTurn) browserSpeech(); });
 }
 
@@ -1122,7 +1122,7 @@ function scheduleWake() {
     session.processLocally = true;
     session.onresult = event => {
       const words = event.results[0][0].transcript.trim();
-      const match = words.match(/^hey[, ]+zoro\b[,.! ]*(.*)$/i);
+      const match = words.match(/^hey[, ]+(?:oni|zoro)\b[,.! ]*(.*)$/i);
       if (!match || !wakeArmed) return;
       if ($('preferences').open) $('preferences').close();
       voiceEnabled = true;
@@ -1152,7 +1152,7 @@ function disableWake(message) {
   clearTimeout(wakeTimer);
   if (wakeSession) recognition?.abort();
   $('wake').setAttribute('aria-pressed', 'false');
-  $('wake').textContent = 'Enable “Hey Zoro”';
+  $('wake').textContent = 'Enable “Hey Oni”';
   $('wake-feedback').textContent = message || 'On-device wake word in supported browsers while this tab is open.';
   updateActivityStatus();
 }
@@ -1174,7 +1174,7 @@ $('wake').onclick = async () => {
     }
     wakeArmed = true;
     $('wake').setAttribute('aria-pressed', 'true');
-    $('wake').textContent = 'Disable “Hey Zoro”';
+    $('wake').textContent = 'Disable “Hey Oni”';
     $('wake-feedback').textContent = 'Wake word enabled for this tab.';
     scheduleWake();
     updateActivityStatus();

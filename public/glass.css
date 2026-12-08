@@ -180,7 +180,7 @@ main>footer{padding:0 0 8px}
   main:has(#thread:not([hidden])) .header-actions :is(#activity-toggle,#voice) span{display:none}
 }
 
-/* Zoro's flat brand mark and navigation. */
+/* Oni's flat brand mark and navigation. */
 .oni-mark{color:var(--text);width:24px;height:24px}
 .welcome-panel .oni-mark{width:62px;height:62px}
 #sidebar .brand{gap:7px}
@@ -214,3 +214,10 @@ main>footer{padding:0 0 8px}
 @media(max-height:480px){
   .welcome-panel .oni-mark{width:40px;height:40px}
 }
+
+/* Warm accents drawn from the oni mask. */
+:root{--oni-gold:#f2b74d;--oni-crimson:#91262b}
+#welcome h1 span{color:var(--oni-gold)}
+#compose:focus-within{border-color:var(--oni-gold)}
+#compose .send:not(:disabled){background:var(--oni-crimson);color:var(--text)}
+#compose .send:not(:disabled):hover{background:#a93237}

@@ -169,7 +169,7 @@ const workspaceUI = (() => {
         for (const task of snapshot.tasks) {
           if (task.state !== 'completed' || completed.has(task.id) ||
               (task.kind !== 'reminder' && !task.goal.startsWith('Daily briefing · '))) continue;
-          try { new Notification(task.kind === 'reminder' ? 'Zoro reminder' : 'Zoro briefing ready', {
+          try { new Notification(task.kind === 'reminder' ? 'Oni reminder' : 'Oni briefing ready', {
             body: task.kind === 'reminder' ? task.goal : 'Open Activity to read your daily briefing.',
             tag: task.id,
           }); } catch { /* Activity still shows the scheduled result. */ }
