@@ -39,7 +39,7 @@ let wakeTimer;
 let wakeSession = false;
 let speechTurn = 0;
 
-function updateOrb() {
+function updateActivityStatus() {
   const workspace = window.zoroWorkspace;
   const [phase, label] = speaking ? ['speaking', 'Speaking']
     : transcribing ? ['working', 'Transcribing']
@@ -49,8 +49,8 @@ function updateOrb() {
     : pending ? ['planning', 'Planning']
     : wakeArmed ? ['standby', 'Wake word on'] : ['standby', ''];
   document.body.dataset.phase = phase;
-  $('orb-status').textContent = label;
-  $('orb-status').hidden = !label;
+  $('activity-status').textContent = label;
+  $('activity-status').hidden = !label;
 }
 const prompt = $('prompt');
 const feedback = $('feedback');
@@ -439,7 +439,7 @@ function render(scroll = true) {
   }
   updateSendState();
   $('stop-response').hidden = !pending || workingOnTask;
-  updateOrb();
+  updateActivityStatus();
 }
 
 function activeProvider() {
@@ -523,6 +523,7 @@ function settings() {
     $('notes').append(item);
   }
   $('preferences').showModal();
+  $('preferences').querySelector('.settings-content').scrollTop = 0;
 }
 $('settings').onclick = $('status').onclick = settings;
 $('close').onclick = () => $('preferences').close();
@@ -673,13 +674,13 @@ async function readReplyStream(response, signal) {
     wake?.();
     if (!streamingSpeech) {
       speaking = true;
-      updateOrb();
+      updateActivityStatus();
       streamingSpeech = window.zoroVoice.play(segments(),$('voice-output'),
         ()=>announce('Press Play to hear Zoro’s reply.'),voiceOptions).catch(()=>{
         announce('Spoken playback is unavailable. You can read the reply in chat.');
       }).finally(()=>{
         speaking = false;
-        updateOrb();
+        updateActivityStatus();
         if (voiceEnabled && !pending && !recognition) listen(true);
       });
     }
@@ -918,9 +919,9 @@ if (visualViewport) {
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 function showVoiceState() {
-  for (const id of ['voice', 'orb']) $(id).setAttribute('aria-pressed', String(voiceEnabled));
+  $('voice').setAttribute('aria-pressed', String(voiceEnabled));
   $('voice').querySelector('span').textContent = voiceEnabled ? 'End voice' : 'Voice';
-  $('orb').setAttribute('aria-label', voiceEnabled ? 'End voice conversation' : 'Start voice conversation');
+  $('voice').setAttribute('aria-label', voiceEnabled ? 'End voice conversation' : 'Start voice conversation');
 }
 function stopVoice(message) {
   voiceEnabled = false;
@@ -931,7 +932,7 @@ function stopVoice(message) {
   window.zoroVoice.stopPlayback();
   window.speechSynthesis?.cancel();
   showVoiceState();
-  updateOrb();
+  updateActivityStatus();
   scheduleWake();
   announce(message);
 }
@@ -940,11 +941,11 @@ function speak(reply) {
   const turn = ++speechTurn;
   speaking = true;
   announce('Zoro is speaking…');
-  updateOrb();
+  updateActivityStatus();
   function stopSpeaking() {
     if (turn !== speechTurn) return;
     speaking = false;
-    updateOrb();
+    updateActivityStatus();
     if (voiceEnabled && !pending && !recognition) listen(true);
     else {
       announce();
@@ -979,24 +980,22 @@ function clearRecording() {
   transcribing = false;
   recognition = undefined;
   $('voice-send').hidden = true;
-  $('orb').classList.remove('listening');
-  updateOrb();
+  updateActivityStatus();
 }
 function listenOnServer(conversation) {
   recording = true;
   recognition = window.zoroVoice.record({
     started() {
       $('voice-send').hidden = false;
-      $('orb').classList.add('listening');
       announce('Speak now. Pause to send, or select Send audio.');
-      updateOrb();
+      updateActivityStatus();
     },
     converting() {
       recording = false;
       transcribing = true;
       $('voice-send').hidden = true;
       announce('Transcribing your audio…');
-      updateOrb();
+      updateActivityStatus();
     },
     complete(text) {
       clearRecording();
@@ -1015,7 +1014,7 @@ function listenOnServer(conversation) {
     },
   });
   announce('Requesting microphone access…');
-  updateOrb();
+  updateActivityStatus();
 }
 $('voice-send').onclick = () => recognition?.stop();
 $('preferences').addEventListener('close', () => {
@@ -1077,8 +1076,7 @@ function listen(conversation) {
   };
   session.onend = () => {
     recognition = undefined;
-    $('orb').classList.remove('listening');
-    updateOrb();
+    updateActivityStatus();
     if (voiceEnabled && !pending && !speaking) listen(true);
     else {
       if (feedback.textContent === 'Listening…') announce();
@@ -1087,9 +1085,8 @@ function listen(conversation) {
   };
   try {
     session.start();
-    $('orb').classList.add('listening');
     announce('Listening…');
-    updateOrb();
+    updateActivityStatus();
   } catch {
     recognition = undefined;
     if (conversation) stopVoice('Voice input is unavailable.');
@@ -1143,11 +1140,11 @@ function scheduleWake() {
       wakeSession = false;
       if (voiceEnabled && !pending && !speaking) listen(true);
       else scheduleWake();
-      updateOrb();
+      updateActivityStatus();
     };
     try { session.start(); }
     catch { recognition = undefined; wakeSession = false; disableWake('On-device listening could not start.'); }
-    updateOrb();
+    updateActivityStatus();
   }, 350);
 }
 function disableWake(message) {
@@ -1157,7 +1154,7 @@ function disableWake(message) {
   $('wake').setAttribute('aria-pressed', 'false');
   $('wake').textContent = 'Enable “Hey Zoro”';
   $('wake-feedback').textContent = message || 'On-device wake word in supported browsers while this tab is open.';
-  updateOrb();
+  updateActivityStatus();
 }
 $('wake').onclick = async () => {
   if (wakeArmed) return disableWake();
@@ -1180,27 +1177,13 @@ $('wake').onclick = async () => {
     $('wake').textContent = 'Disable “Hey Zoro”';
     $('wake-feedback').textContent = 'Wake word enabled for this tab.';
     scheduleWake();
-    updateOrb();
+    updateActivityStatus();
   } catch {
     $('wake-feedback').textContent = 'Could not enable on-device speech recognition.';
   } finally {
     $('wake').disabled = false;
   }
 };
-function activateOrb() {
-  if (speaking) {
-    speechTurn++;
-    speaking = false;
-    window.zoroVoice.stopPlayback();
-    window.speechSynthesis?.cancel();
-    updateOrb();
-    if (voiceEnabled && !pending && !recognition) listen(true);
-    else scheduleWake();
-    return;
-  }
-  toggleVoice();
-}
-$('orb').onclick = $('mini-orb').onclick = activateOrb;
 $('voice').onclick = toggleVoice;
 $('mic-button').onclick = async () => {
   if (voiceEnabled) return stopVoice();
@@ -1209,56 +1192,3 @@ $('mic-button').onclick = async () => {
   if (!pending && !recognition && !voiceEnabled) listen(false);
 };
 render();
-
-const canvas = $('sphere');
-const ctx = canvas.getContext('2d');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const particles = Array.from({ length: 5400 }, (_, i) => {
-  const y = 1 - (i + .5) * 2 / 5400;
-  const ring = Math.sqrt(1 - y * y);
-  const angle = i * Math.PI * (3 - Math.sqrt(5));
-  return [Math.cos(angle) * ring, y, Math.sin(angle) * ring, Math.sin(i * 73.23) ** 2];
-});
-let orbFrame;
-function paint(time = 0) {
-  orbFrame = reducedMotion.matches ? undefined : requestAnimationFrame(paint);
-  if (!ctx || (orbFrame && (active || document.hidden))) return;
-  const phase = time * .00018;
-  const size = 134;
-  ctx.clearRect(0, 0, 360, 360);
-  const glow = ctx.createRadialGradient(178, 190, 60, 180, 180, 174);
-  glow.addColorStop(0, '#8a8a8a30');
-  glow.addColorStop(.73, '#7a7a7a62');
-  glow.addColorStop(1, '#7a7a7a00');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 360, 360);
-  const core = ctx.createRadialGradient(126, 93, 9, 180, 180, size);
-  core.addColorStop(0, '#d0d0d0');
-  core.addColorStop(.44, '#676767');
-  core.addColorStop(.8, '#212121');
-  core.addColorStop(1, '#767676');
-  ctx.beginPath();
-  ctx.arc(180, 180, size, 0, Math.PI * 2);
-  ctx.fillStyle = core;
-  ctx.fill();
-  const cosine = Math.cos(phase);
-  const sine = Math.sin(phase);
-  for (const [x, y, z, grain] of particles) {
-    const nx = x * cosine - z * sine;
-    const nz = z * cosine + x * sine;
-    if (nz < 0) continue;
-    const ripple = Math.sin(9 * y + 4 * nx + phase * 2 + 2 * Math.sin(6 * nx - 3 * nz));
-    const radius = size + 3 * ripple;
-    const light = Math.max(0, -.34 * nx - .62 * y + .42 * nz);
-    const edge = (1 - nz) ** 2;
-    const alpha = Math.min(1, .08 + .46 * light + .42 * edge + grain * .38 + .15 * ripple);
-    ctx.fillStyle = 'rgba(' + (ripple > .32 ? '248,248,248,' : '177,177,177,') + alpha + ')';
-    const dot = .65 + grain * .85 + edge * .5;
-    ctx.fillRect(180 + nx * radius, 180 + y * radius, dot, dot);
-  }
-}
-reducedMotion.addEventListener('change', () => {
-  if (orbFrame) cancelAnimationFrame(orbFrame);
-  paint(performance.now());
-});
-paint();

@@ -155,7 +155,7 @@ const workspaceUI = (() => {
       item.append(button('Edit', () => openWorkspaceEditor('memory', preference)), button('Forget', () => update({ action: 'forget', id: preference.id }, 'Preference removed.')));
       return item;
     }, 'No saved preferences.');
-    updateOrb();
+    updateActivityStatus();
   }
 
   async function refresh() {
@@ -479,7 +479,7 @@ const workspaceUI = (() => {
       }
       select('studio-proposal').hidden = false;
       select('studio-output').hidden = true;
-      updateOrb();
+      updateActivityStatus();
     } catch (error) { showOutput(error.message); }
     finally { select('studio-propose').disabled = false; }
   };
@@ -493,7 +493,7 @@ const workspaceUI = (() => {
   select('studio-discard').onclick = () => {
     proposed = undefined;
     select('studio-proposal').hidden = true;
-    updateOrb();
+    updateActivityStatus();
   };
 
   return { workflow, run, refresh, closeActivity: returnFocus => showActivity(false, returnFocus), importNotes, openCodeFile, saveReply, hasWork: () => current.tasks.some(task => task.state === 'running'),

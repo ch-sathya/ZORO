@@ -3,6 +3,9 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Zoro — AI Assistant</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css"><script defer src="/markdown.js"></script><script defer src="/voice.js"></script><script defer src="/app.js"></script><script defer src="/workspace.js"></script><script defer src="/library.js"></script><script defer src="/launcher.js"></script><script defer src="/sync.js"></script></head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="dragon" viewBox="0 0 64 64">
+  <path fill="currentColor" stroke="none" fill-rule="evenodd" d="M49 5c-2 6-5 9-10 11l5-10c-6 3-10 8-12 13l-6 4-4 9 7-2c2 7 2 13-2 17-5 5-13 2-14-4-1-5 2-9 7-12-8 1-14 7-14 15 0 9 7 15 17 15 11 0 19-8 20-18 1-4 0-8-2-11l6 3 10-6 2-7-10-3c2-4 2-9 0-14Zm-3 17 6 2-6 2-3-2Zm-12 16c4 5 3 11-1 15-4 4-10 5-15 3 8 0 15-5 16-12v-6Z"/>
+</symbol>
 <symbol id="documents" viewBox="0 0 24 24"><rect x="7" y="4" width="13" height="16" rx="2"/><path d="M4 7v11m7-9h5m-5 4h5m-5 4h3"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
 <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -19,20 +22,23 @@
 <symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
 </defs></svg>
 <aside id="sidebar">
-  <div class="brand"><strong class="wordmark">ZORO</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
+  <div class="brand"><svg class="dragon-mark" aria-hidden="true"><use href="#dragon"/></svg><strong class="wordmark">ZORO</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
   <button class="new" id="new"><svg><use href="#plus"/></svg> New chat <kbd>⌘ K</kbd></button>
-  <label class="chat-search"><svg><use href="#search"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats"></label><div class="section-label">CHATS</div><nav id="recent" aria-label="Recent conversations"></nav>
-  <div class="side-bottom">
+  <label class="chat-search"><svg><use href="#search"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats"></label>
+  <nav class="sidebar-tools" aria-label="Workspace tools">
     <button class="settings" id="library-open"><svg><use href="#documents"/></svg> Documents</button>
     <button class="settings" id="workspace-open"><svg><use href="#target"/></svg> Workspace</button>
     <button class="settings" id="studio-open"><svg><use href="#code"/></svg> Code studio</button><button class="settings" id="settings"><svg><use href="#gear"/></svg> Settings</button>
+  </nav>
+  <div class="section-label">CHATS</div><nav id="recent" aria-label="Recent conversations"></nav>
+  <div class="side-bottom">
     <button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
 </aside>
 <main>
-  <header><div><button id="reopen" class="icon" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#panel"/></svg></button><button id="mini-orb" class="mini-orb" aria-label="Toggle voice conversation"><span></span></button><strong id="orb-status" role="status" hidden></strong><div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div></div><div class="header-actions"><button id="activity-toggle" aria-label="Activity" class="status" aria-expanded="true" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" aria-label="Voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
+  <header><div><button id="reopen" class="icon" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#panel"/></svg></button><svg class="dragon-mark" aria-hidden="true"><use href="#dragon"/></svg><strong id="activity-status" role="status" hidden></strong><div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div></div><div class="header-actions"><button id="activity-toggle" aria-label="Activity" class="status" aria-expanded="true" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" aria-label="Voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
   <section id="welcome">
     <div class="welcome-panel">
-      <div class="orb-stage"><span class="orbit"></span><span class="orbit outer"></span><button id="orb" aria-label="Start voice conversation" aria-pressed="false"><canvas id="sphere" width="360" height="360"></canvas></button></div>
+      <svg class="dragon-mark" aria-hidden="true"><use href="#dragon"/></svg>
       <h1>What’s the mission<span>?</span></h1>
     </div>
   </section>
@@ -153,10 +159,20 @@
   <div id="studio-proposal" hidden><h3>Proposed change</h3><pre id="studio-diff"></pre><div class="settings-actions"><button type="button" class="save" id="studio-apply">Apply change</button><button type="button" class="secondary" id="studio-discard">Discard</button></div></div>
   <iframe id="studio-frame" src="/runner.html" sandbox="allow-scripts" title="Isolated code runner" hidden></iframe>
 </dialog>
-<dialog id="preferences"><form id="config">
+<dialog id="preferences" aria-labelledby="settings-title"><form id="config">
   <button type="button" id="close" class="icon close" aria-label="Close settings">×</button>
-  <h2>Settings</h2>
-  <button type="button" class="secondary" id="settings-profile">Profile &amp; privacy</button><button type="button" class="secondary" id="sign-out" hidden>Sign out</button>
+  <h2 id="settings-title">Settings</h2>
+  <div class="settings-layout">
+    <nav class="settings-nav" aria-label="Settings sections">
+      <a href="#settings-model">Model</a>
+      <a href="#settings-voice">Voice</a>
+      <a href="#settings-notes">Agent notes</a>
+      <button type="button" id="settings-profile">Profile &amp; privacy</button>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+    </nav>
+    <div class="settings-content">
+      <section id="settings-model" aria-labelledby="settings-model-title">
+        <h3 id="settings-model-title">Model</h3>
   <p>Choose the model Zoro uses for chat and voice.</p>
   <fieldset class="provider-options">
     <legend>Model provider</legend>
@@ -169,10 +185,14 @@
   <label>Model<input id="model" list="model-options" required maxlength="200" autocomplete="off" placeholder="Model ID"></label>
   <datalist id="model-options"></datalist>
   <label class="tool-toggle" id="tools-label" hidden><input id="tools" type="checkbox"> Enable Agent note tools for this model</label>
-  <div class="settings-actions"><button class="save" type="submit">Save settings</button><button type="button" class="secondary" id="discover">Find models</button></div>
-  <div id="connection-result" role="status"></div>
-  <section class="wake-setting"><label>Playback voice<select id="voice-choice"><option value="af_heart">Kokoro · Heart</option><option value="am_michael">Kokoro · Michael</option><option value="piper">Piper · Joe</option></select></label><label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label><button type="button" class="secondary" id="voice-sample">Play sample</button><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label></section>
-  <section class="wake-setting"><button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Zoro”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
-  <details class="note-list"><summary>Agent notes</summary><div id="notes"></div></details>
+  <button type="button" class="secondary" id="discover">Find models</button>
+      </section>
+      <section id="settings-voice" class="wake-setting" aria-labelledby="settings-voice-title">
+        <h3 id="settings-voice-title">Voice</h3><label>Playback voice<select id="voice-choice"><option value="af_heart">Kokoro · Heart</option><option value="am_michael">Kokoro · Michael</option><option value="piper">Piper · Joe</option></select></label><label>Speaking speed<input id="voice-speed" type="range" min="0.75" max="1.3" step="0.05"></label><button type="button" class="secondary" id="voice-sample">Play sample</button><p id="voice-engine">Checking voice availability…</p><label class="audio-upload">Transcribe an audio file<input id="voice-file" type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,.m4a,.wav,.webm,.ogg"></label>
+  <button type="button" id="wake" class="secondary" aria-pressed="false">Enable “Hey Zoro”</button><p id="wake-feedback">On-device wake word in supported browsers while this tab is open.</p></section>
+  <details class="note-list" id="settings-notes"><summary>Agent notes</summary><div id="notes"></div></details>
+    </div>
+  </div>
+  <div class="settings-footer"><div id="connection-result" role="status"></div><button class="save" type="submit">Save settings</button></div>
 </form></dialog>
 </body></html>
