@@ -1214,4 +1214,14 @@ $('mic-button').onclick = async () => {
   await statusReady;
   if (!pending && !recognition && !voiceEnabled) listen(false);
 };
+const pointerSheen = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+document.addEventListener('pointermove', event => {
+  if (!pointerSheen.matches || event.pointerType !== 'mouse') return;
+  const target = event.target.closest('.oni-toggle, .launcher-card, .header-actions button, #compose button, .sidebar-tools button, .settings-nav button');
+  if (!target || target.disabled) return;
+  const bounds = target.getBoundingClientRect();
+  target.style.setProperty('--sheen-x', (event.clientX - bounds.left) + 'px');
+  target.style.setProperty('--sheen-y', (event.clientY - bounds.top) + 'px');
+}, { passive:true });
+
 render();

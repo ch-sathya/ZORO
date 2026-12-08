@@ -19,7 +19,7 @@
 <symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></symbol>
 </defs></svg>
 <aside id="sidebar">
-  <div class="brand"><strong class="wordmark">ONI</strong><button id="collapse" class="icon" aria-label="Close sidebar" aria-controls="sidebar"><svg><use href="#panel"/></svg></button></div>
+  <div class="brand"><button id="collapse" class="icon oni-toggle" type="button" aria-label="Close sidebar" aria-controls="sidebar" title="Close sidebar"><img class="oni-mark" src="/oni.svg" alt=""></button><strong class="wordmark">ONI</strong></div>
   <button class="new" id="new"><svg><use href="#plus"/></svg> New chat <kbd>⌘ K</kbd></button>
   <label class="chat-search"><svg><use href="#search"/></svg><input id="chat-search" type="search" placeholder="Search chats" aria-label="Search chats"></label>
   <nav class="sidebar-tools" aria-label="Workspace tools">
@@ -32,10 +32,10 @@
     <button class="profile" type="button" id="profile-open" aria-label="Edit profile and privacy"><span class="avatar" id="profile-avatar" aria-hidden="true">Y</span><span><strong id="profile-name">You</strong><small id="profile-workspace">Personal workspace</small></span></button></div>
 </aside>
 <main>
-  <header><div><button id="reopen" class="icon" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false"><svg><use href="#panel"/></svg></button><img class="oni-mark" src="/oni.svg" alt=""><strong id="activity-status" role="status" hidden></strong><div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div></div><div class="header-actions"><button id="activity-toggle" aria-label="Activity" class="status" aria-expanded="false" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" aria-label="Voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
+  <header><div><button id="reopen" class="icon oni-toggle" type="button" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false" title="Open sidebar"><img class="oni-mark" src="/oni.svg" alt=""></button><strong id="activity-status" role="status" hidden></strong><div id="thread-bar" hidden><strong id="thread-title"></strong><button id="thread-options" type="button" class="secondary" aria-label="Chat options">•••</button></div></div><div class="header-actions"><button id="activity-toggle" aria-label="Activity" class="status" aria-expanded="false" aria-controls="activity"><svg><use href="#panel"/></svg><span>Activity</span></button><button id="voice" aria-label="Voice" class="status voice" aria-pressed="false"><svg><use href="#wave"/></svg><span>Voice</span></button><button id="status" class="status"><i></i><span>Checking connection</span></button></div></header>
   <section id="welcome">
     <div class="welcome-panel">
-      <img class="oni-mark" src="/oni.svg" alt="">
+      <div class="hero-emblem"><img class="oni-mark" src="/oni.svg" alt=""></div>
       <h1>Achieve the <span>impossible</span></h1>
     </div>
   </section>
