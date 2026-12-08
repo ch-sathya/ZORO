@@ -25,9 +25,10 @@ export async function searchWeb(query, signal) {
   const unique = new Set();
   const sources = [];
   for (const row of data.results || []) {
-    if (!/^https?:\/\//i.test(row.url || '') || unique.has(row.url)) continue;
-    unique.add(row.url);
-    sources.push({title:String(row.title || row.url).slice(0,200),content:String(row.content || '').slice(0,650),url:row.url,label:sources.length+1});
+    const url = typeof row?.url === 'string' ? URL.parse(row.url) : null;
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || unique.has(url.href)) continue;
+    unique.add(url.href);
+    sources.push({title:String(row.title || url.href).slice(0,200),content:String(row.content || '').slice(0,650),url:url.href,label:sources.length+1});
     if(sources.length === 4) break;
   }
   return sources;

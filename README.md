@@ -1,15 +1,25 @@
 # Zoro
 
-Start with Node.js 22.13 or newer. No npm dependencies are required.
+Zoro is a personal AI assistant with chat, reasoning and coding modes, document search, voice, and scheduled tasks. It supports local models through Ollama and OpenAI-compatible servers.
+
+## Run locally
+
+Install Node.js 24 or newer, then run:
 
 ```sh
-node server.mjs
+git clone https://github.com/ch-sathya/ZORO.git
+cd ZORO
+npm ci
+npm start
 ```
 
-Open http://127.0.0.1:3000. Settings keeps separate model profiles per provider for the current tab.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Keep this development instance on loopback. Install `pdftotext` from Poppler for PDF text extraction. The Ollama instructions below show how to connect a local model.
 
+For authenticated self-hosting with Docker Compose, PostgreSQL, Kokoro, Whisper, and private Tailscale HTTPS, use the [deployment runbook](deploy/README.md). It covers backup, restore, and upgrades.
 
-For private production hosting with PostgreSQL, Docker Compose, locally run speech and model services, see [Self-host Zoro](deploy/README.md).
+## Tests and release checks
+
+Run `npm test` for the local test suite and `npm audit --omit=dev` for dependency findings. GitHub Actions runs the PostgreSQL integration tests. Run **Zoro checks** manually in the **Actions** tab for the full Compose smoke test, backup and restore verification, and container vulnerability scans. Download the **release-security-scans** artifact for per-image reports. Production rollout requires passing the high and critical vulnerability gate.
 
 ## Appearance
 
@@ -17,11 +27,14 @@ Zoro uses a pitch-black interface with transparent glass surfaces. Use the arrow
 
 ## Where data is stored
 
-- **Browser storage:** Saved chats, profile, privacy preferences, and the Code Studio draft belong to the current browser and site. Use **Profile & privacy → Export profile and chats** for a backup. Temporary chats live in tab memory and disappear on reload.
-- **Server storage:** Workspace notes, calendar events, saved preferences, reminders and tasks use `data/zoro.sqlite`. The document library and its full-text index use `data/library.sqlite`. Set `ZORO_DATA_DIR` to use another directory.
-- **Models and credentials:** Local model files are installed separately. Server credentials can be supplied through environment variables. A model API key entered in the app stays in the current browser tab session.
+| Data | Local development | Authenticated production |
+| --- | --- | --- |
+| Saved chats, profile and preferences | Browser storage | PostgreSQL, synced across signed-in sessions |
+| Workspace records and document index | `data/zoro.sqlite` and `data/library.sqlite` | PostgreSQL |
+| Original library uploads | The local library indexes text | Private Docker upload volume, accessible through signed-in downloads |
+| Temporary chats and interactive provider keys | Tab memory and tab session storage, respectively | Tab memory and tab session storage, respectively |
 
-The repository contains application source and setup instructions. Keep the data directory and model files outside source control.
+Use **Profile & privacy** to export chats and profile settings. The production backup covers PostgreSQL and the upload volume. Keep model files, local data, and environment secrets outside Git.
 
 ## Ollama
 

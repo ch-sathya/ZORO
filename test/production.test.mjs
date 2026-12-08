@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -28,6 +29,14 @@ test('production account, settings, stored uploads and worker', {skip: !base}, a
   async function request(path, options={}) {
     return fetch(base+path,{...options,headers:{origin,cookie:cookie.split(';')[0],...options.headers}});
   }
+  const token = '1000000000000.00000000-0000-4000-8000-000000000000';
+  const expiredSignature = createHmac('sha256', process.env.ZORO_SESSION_SECRET)
+    .update(process.env.ZORO_PASSWORD_HASH + token).digest('base64url');
+  const expired = await request('/api/owner/settings', {headers:{cookie:`__Host-zoro=${token}.${expiredSignature}`}});
+  assert.equal(expired.status, 401);
+  const runner = await request('/runner.html');
+  assert.match(runner.headers.get('content-security-policy'), /sandbox allow-scripts; frame-ancestors 'self'/);
+  assert.match(await runner.text(), /connect-src 'none'/);
   async function put(path,body,method='PUT') {
     return request(path,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   }

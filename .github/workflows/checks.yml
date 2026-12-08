@@ -84,7 +84,11 @@ jobs:
               data = json.dumps(dict(text='Zoro release check.', voice=voice, speed=1.1)).encode()
               request = urllib.request.Request('http://127.0.0.1:8080/tts', data=data, headers={'Content-Type': 'application/json'})
               with urllib.request.urlopen(request, timeout=45) as response:
-                  assert response.read(12)[8:12] == b'WAVE'
+                  audio = response.read()
+                  assert audio[8:12] == b'WAVE'
+          request = urllib.request.Request('http://127.0.0.1:8080/stt', data=audio, headers={'Content-Type': 'audio/wav'})
+          with urllib.request.urlopen(request, timeout=45) as response:
+              assert 'release check' in json.load(response)['text'].lower()
           PYVOICE
           npm test
           key=11111111-1111-4111-8111-111111111111
@@ -103,10 +107,10 @@ jobs:
           ZORO_ORIGIN: https://localhost
         run: |
           docker compose --profile search pull ollama search
-          images="$(docker compose --profile search config --images | sort -u)"
-          failed=0
-          for image in $images; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v zoro-trivy:/root/.cache/ \
-              aquasec/trivy:0.69.3 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image" || failed=1
-          done
-          exit "$failed"
+          bash scripts/scan-release-images.sh "$RUNNER_TEMP/zoro-security"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.smoke.outputs.built == 'true' }}
+        with:
+          name: release-security-scans
+          path: ${{ runner.temp }}/zoro-security/
+          if-no-files-found: error
