@@ -319,21 +319,14 @@ main>header .oni-toggle,#sidebar .oni-toggle{
 .welcome-panel{flex-direction:column;gap:11px}
 .hero-emblem{position:relative;display:grid;place-items:center;width:76px;height:76px;isolation:isolate}
 .welcome-panel .oni-mark{width:100%;height:100%}
-.hero-emblem::after,.oni-toggle::before{
-  content:'';position:absolute;pointer-events:none;opacity:0;
-}
-.hero-emblem::after,.oni-toggle::before{
-  inset:0;z-index:1;
-  background:
-    radial-gradient(ellipse 13% 8% at 39% 54%,#caffc9dd,#4dff6399 38%,transparent 75%),
-    radial-gradient(ellipse 13% 8% at 61% 54%,#caffc9dd,#4dff6399 38%,transparent 75%);
-}
-.oni-toggle{position:relative}
-.oni-toggle::before{inset:5px}
+.oni-art{position:relative;display:block;flex:none;width:25px;height:25px}
+.hero-emblem .oni-art{width:100%;height:100%}
+.oni-art .oni-mark{display:block;width:100%;height:100%}
+.oni-art svg.eye-light{position:absolute;inset:0;width:100%;height:100%;fill:#acffb0;stroke:none;pointer-events:none;opacity:0;filter:drop-shadow(0 0 1px #43ff66)}
 @media(hover:hover) and (pointer:fine){
-  .hero-emblem:hover::after,.oni-toggle:hover::before{opacity:1}
+  :is(.hero-emblem,.oni-toggle):hover .eye-light{opacity:1}
 }
-.oni-toggle:focus-visible::before{opacity:1}
+.oni-toggle:focus-visible .eye-light{opacity:1}
 #welcome h1{font-size:clamp(25px,4.2vw,46px);letter-spacing:-.035em}
 @media(max-width:550px){
   .hero-emblem{width:58px;height:58px}
@@ -346,7 +339,7 @@ main>header .oni-toggle,#sidebar .oni-toggle{
   main>header .oni-toggle,#sidebar .oni-toggle{width:42px;height:42px}
 }
 @media(prefers-reduced-motion:no-preference){
-  .hero-emblem::after,.oni-toggle::before{transition:opacity 220ms ease}
+  .oni-art .eye-light{transition:opacity 220ms ease}
   main:has(#welcome:not([hidden])) #compose{
     animation:oni-panel-in 340ms var(--motion-out) 65ms both;
   }
@@ -386,8 +379,12 @@ body:not(.collapsed) main>header #reopen{
   body:not(.collapsed) main>header #reopen{transition-delay:0s,0s,0s,0s,var(--motion-fast)}
 }
 
-.history-heading{display:flex;align-items:center;justify-content:space-between;padding-inline:8px}
-.history-heading .section-label{margin:0}
+#sidebar .history-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 4px;padding-inline:8px}
+#sidebar .history-heading .section-label{margin:0;line-height:1.25}
+#sidebar #archive-view{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:4px 9px;min-height:28px;font-family:inherit;font-size:12px;font-weight:500;line-height:1.25}
+#sidebar #recent :is(.empty,.section-label){margin-inline:8px}
+#sidebar #recent .empty{margin-block:4px;line-height:1.5}
+@media(pointer:coarse){#sidebar #archive-view{min-height:40px}}
 #archive-view[aria-pressed=true],.message-actions [aria-pressed=true]{background:var(--text);color:var(--bg)}
 #stream-progress{white-space:pre-wrap;overflow-wrap:anywhere}
 :root[data-theme=light]{color-scheme:light;--bg:#fafafa;--text:#181818;--muted:#494949;--frame:#fff;--line:#0003;--rim:#0005;--top:#fff;--pane-a:#00000009;--pane-b:#00000012;--inset:#eee;--rail:#f1f1f1;--shadow:#0001;--lift:#0002}
