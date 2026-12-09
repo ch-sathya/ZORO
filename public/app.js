@@ -421,6 +421,7 @@ function addMessage(role, value, source, message) {
       try { await navigator.share({ text: value }); }
       catch (error) { if (error.name !== 'AbortError') announce('Sharing is unavailable. Use Copy instead.'); }
     }));
+    else actions.append(control('Copy to share', event => copyText(value, event.currentTarget)));
     if (role === 'assistant') {
       for (const label of ['Like', 'Dislike']) {
         const button = control(label, () => {
@@ -460,7 +461,7 @@ function addMessage(role, value, source, message) {
       summary.textContent = 'More actions';
       more.append(summary);
       for (const button of [...actions.children]) {
-        if (['Read aloud', 'Save note', 'Share'].includes(button.textContent)) more.append(button);
+        if (['Read aloud', 'Save note', 'Share', 'Copy to share'].includes(button.textContent)) more.append(button);
       }
       if (more.children.length > 1) actions.append(more);
     }

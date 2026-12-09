@@ -53,6 +53,31 @@ async function check() {
     ]) {
       await click(opener);
       assert(await page.locator('#' + dialog).isVisible());
+      if (process.env.ONI_FIXTURE_CHAT === '1' && dialog === 'library-dialog') {
+        await page.locator('#library-files').setInputFiles({name:'browser-fixture.txt', mimeType:'text/plain', buffer:Buffer.from('Private indexing fixture.')});
+        await page.getByLabel('Edit browser-fixture.txt').click();
+        await page.locator('#document-name').fill('Renamed fixture');
+        await button('Save document').click();
+        await page.getByLabel('Remove Renamed fixture').click();
+        await button('Remove document').click();
+        await page.getByText('No documents added yet.').waitFor();
+      }
+      if (process.env.ONI_FIXTURE_CHAT === '1' && dialog === 'workspace-dialog') {
+        await page.locator('[data-page=notes]').click();
+        await page.locator('#note-form input').fill('Browser test');
+        await page.locator('#note-form textarea').fill('First draft');
+        await page.locator('#note-form button').click();
+        await page.locator('#workspace-notes summary').first().click();
+        await button('Edit note').first().click();
+        await page.locator('#workspace-edit-body').fill('Second draft');
+        await button('Save changes').click();
+        await page.locator('#workspace-editor').waitFor({state:'hidden'});
+      }
+      if (dialog === 'studio-dialog') {
+        await page.locator('#studio-code').fill('console.log(21 * 2)');
+        await click('studio-run');
+        await page.locator('#studio-output').filter({hasText:'42'}).waitFor();
+      }
       await page.locator('[data-close="' + dialog + '"]').click();
     }
     await click('settings');
@@ -60,6 +85,13 @@ async function check() {
       await tab.click();
       assert(await page.locator('#' + await tab.getAttribute('aria-controls')).isVisible());
     }
+    await page.setViewportSize({width:800, height:600});
+    const footerVisible = await page.locator('#config .save').evaluate(control => {
+      const button = control.getBoundingClientRect();
+      const dialog = control.closest('dialog').getBoundingClientRect();
+      return button.top >= dialog.top && button.bottom <= dialog.bottom;
+    });
+    assert(footerVisible, 'Save settings must stay inside a short viewport');
     await button('Preferences').click();
     await page.locator('#pref-theme').selectOption('light');
     await page.locator('#pref-instructions').fill('Answer briefly.');

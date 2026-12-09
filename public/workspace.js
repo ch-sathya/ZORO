@@ -336,12 +336,12 @@ const workspaceUI = (() => {
 
   function workflow(text, mode) {
     const command = text.trim();
-    if (/^(?:hey zoro[,.! ]+)?(?:brief me|give me (?:a|my) briefing)(?:\s+(?:for\s+)?(?:today|tomorrow))?[.!?]*$/i.test(command)) {
+    if (/^(?:hey (?:oni|zoro)[,.! ]+)?(?:brief me|give me (?:a|my) briefing)(?:\s+(?:for\s+)?(?:today|tomorrow))?[.!?]*$/i.test(command)) {
       const date = new Date();
       if (/tomorrow/i.test(command)) date.setDate(date.getDate() + 1);
       return { kind: 'brief', day: localDate(date) };
     }
-    const reminder = command.match(/^(?:hey zoro[,.! ]+)?remind me in (\d{1,4}) (minutes?|hours?|days?) to (.+)$/i);
+    const reminder = command.match(/^(?:hey (?:oni|zoro)[,.! ]+)?remind me in (\d{1,4}) (minutes?|hours?|days?) to (.+)$/i);
     if (reminder && Number(reminder[1]) > 0) {
       const [, amount, unit, goal] = reminder;
       const factor = /^day/i.test(unit) ? 86_400_000 : /^hour/i.test(unit) ? 3_600_000 : 60_000;

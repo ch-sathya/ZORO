@@ -413,3 +413,15 @@ body:not(.collapsed) main>header #reopen{
 #settings-about a{color:var(--text);text-underline-offset:3px}
 .message-more summary{cursor:pointer;padding:4px;color:var(--muted)}
 .message-more[open]{flex-basis:100%}
+
+/* Keep the action footer inside the dialog on short laptop screens and mobile keyboards. */
+#preferences #config{height:min(580px,calc(85dvh - 2px),calc(var(--keyboard-height,100dvh) - 24px))}
+.settings-footer,#settings-title{flex-shrink:0}
+:root[data-theme=light]{--lav:#494949;--mint:#333;--action-a:#292929;--action-b:#151515;--on-action:#fff}
+[data-theme=light] main>header .header-actions .status,
+[data-theme=light] #compose .actions :is(.status,.icon),
+[data-theme=light] #preferences :is(legend,label,button:not(.save)){color:#303030}
+[data-theme=light] #compose{background:#fff;box-shadow:0 4px 18px #0002;border-color:#0003}
+[data-theme=light] #compose textarea{background:transparent}
+[data-theme=light] #preferences input::file-selector-button{background:#ddd;color:#222}
+[data-theme=light] #preferences .settings-nav button:not([aria-pressed=true]){background:transparent}
