@@ -2,6 +2,8 @@
 
 The production setup uses PostgreSQL, a durable worker, Ollama, Kokoro ONNX and Whisper. All containers are private except a loopback web port. A separate owner sign-in protects the app and its API.
 
+**Release status.** The December 8, 2026 release run built the containers and passed the smoke tests. Its image vulnerability scan failed. Before a production rollout, run **Zoro checks** manually against the commit you plan to deploy and review the scan results. [Release check](https://github.com/ch-sathya/ZORO/actions/runs/48104966372)
+
 ## Start a private server
 
 On an always-on Linux machine, install Docker Compose, Node.js 24 for the local password helper, and Tailscale. Enroll the server and your devices in the same private tailnet. Enable HTTPS for the tailnet and use the server's HTTPS hostname as `ZORO_ORIGIN`.
@@ -16,9 +18,22 @@ On an always-on Linux machine, install Docker Compose, Node.js 24 for the local 
    chmod 600 .env
    ```
 
-3. For the optional Piper fallback, put the Joe ONNX and matching `.onnx.json` in `models/piper/` using the URLs in the main README.
+3. Optionally install Piper voices in `models/piper/`. Each model needs a matching pair, for example `en_US-joe-medium.onnx` and `en_US-joe-medium.onnx.json`. The app scans the mounted directory at startup. After adding another pair, run `docker compose restart app`, refresh the browser, choose **Settings → Voice → Playback voice**, and save. The sample player is in Settings. Spoken replies play without an on-screen player.
 4. Run `docker compose up -d --build` and `docker compose exec ollama ollama pull qwen2.5:3b` or pull the model ID in `.env`. The first voice start downloads Kokoro ONNX weights, voice embeddings and Whisper into the persistent model cache. Keep outbound HTTPS available to the GitHub and Hugging Face model repositories on first startup.
 5. Run `tailscale serve --bg http://127.0.0.1:3000` using your configured local port. Use **Serve**, with access limited to your tailnet. Open the HTTPS URL on each device and sign in.
+
+### Check access from your laptop and phone
+
+On the host, run the following from the repository root. Substitute your configured port if you changed `ZORO_LOCAL_PORT`.
+
+```sh
+docker compose ps
+curl --fail http://127.0.0.1:3000/healthz
+docker compose exec ollama ollama list
+tailscale serve status
+```
+
+The health endpoint should return `{"ok":true}`. Open the HTTPS address reported by Tailscale Serve on both devices, sign in, and send a short message. If the health check passes but chat fails, compare the installed model ID with **Settings → Model**. If the phone cannot open the page, check its tailnet connection and verify that `ZORO_ORIGIN` matches the HTTPS origin. Allow microphone access on the phone when testing voice input.
 
 An 8 GB RAM CPU machine is a starting point for a single user with a small quantized Ollama model. Reserve at least 20 GB of free space for images, build layers and model caches, plus space for documents and backups. Measure voice and chat latency with your actual CPU and model.
 
@@ -65,6 +80,6 @@ Record the commit and results in the release checklist before exposing the insta
 
 - [ ] The **Zoro checks** workflow passes on the release commit. Run it manually to include the Compose build and scans of the app, voice, PostgreSQL, Ollama and optional search images. Resolve every high or critical finding before deployment.
 - [ ] Verify Tailscale HTTPS from both devices, confirm only the app's loopback port is published, and confirm an unsigned, expired or logged-out session cannot access owner data.
-- [ ] Verify Ollama streaming, speech playback with both Kokoro voices, Piper fallback, and a real phone microphone over HTTPS. Test permission denial and the mobile keyboard as well as the successful flow.
+- [ ] Verify Ollama streaming, speech playback with both Kokoro voices, each installed Piper voice, and a real phone microphone over HTTPS. Test permission denial and the mobile keyboard as well as the successful flow.
 - [ ] Rehearse the legacy import and a full backup restore on disposable staging volumes. Compare owner records, document searches and original bytes, then practice rolling back the release.
 - [ ] Confirm the backup schedule, run a production smoke test and record the private URL and deployed commit.

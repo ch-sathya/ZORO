@@ -19,11 +19,11 @@ For authenticated self-hosting with Docker Compose, PostgreSQL, Kokoro, Whisper,
 
 ## Tests and release checks
 
-Run `npm test` for the local test suite and `npm audit --omit=dev` for dependency findings. GitHub Actions runs the PostgreSQL integration tests. Run **Zoro checks** manually in the **Actions** tab for the full Compose smoke test, backup and restore verification, and container vulnerability scans. Download the **release-security-scans** artifact for per-image reports. Production rollout requires passing the high and critical vulnerability gate.
+Run `npm test` for the local test suite and `npm audit --omit=dev` for dependency findings. GitHub Actions runs the PostgreSQL integration tests and Chrome checks for chat, settings, document editing, Code Studio, and mobile navigation. Run **Zoro checks** manually in the **Actions** tab for the full Compose smoke test, backup and restore verification, and container vulnerability scans. Download the **release-security-scans** artifact for per-image reports. Production rollout requires passing the high and critical vulnerability gate.
 
 ## Appearance
 
-Oni uses a pitch-black interface with transparent glass surfaces. Start a new chat to access quick actions below the composer.
+Oni uses a pitch-black interface on desktop and mobile. Use the Oni mask to open or collapse the sidebar. Its eyes light up on hover. **Chats → Archive** switches between current and archived conversations. Start a new chat to access quick actions below the composer.
 
 ## Where data is stored
 
@@ -76,7 +76,7 @@ Provider addresses are resolved by the Oni server. In Cloud, localhost refers to
 
 ## Voice and chat controls
 
-The hosted preview uses local Whisper transcription and Piper speech playback. Piper runs on the same machine as Oni and needs no voice API key. The preview uses Joe, a US-English voice from the [Piper voice collection](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium).
+The configured Cloud preview uses local Whisper transcription and Piper speech playback. Piper runs on the same machine as Oni and needs no voice API key. The preview includes Joe, a US-English voice from the [Piper voice collection](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium).
 
 For playback on a self-hosted Oni server, install Piper and download the voice and its configuration into the same directory:
 
