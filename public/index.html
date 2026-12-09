@@ -51,7 +51,7 @@
           <button type="button" class="launcher-card" data-open="studio"><span class="launcher-icon"><svg><use href="#panel"/></svg></span><span class="launcher-caption"><strong>Code Studio</strong></span></button>
         </div>
       </div>
-    <div class="compose-caption"><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Oni can devour you. Be careful with important information.</div></div><audio id="voice-output" controls hidden></audio></footer>
+    <div class="compose-caption"><span id="sync-state" role="status" hidden></span><button type="button" class="secondary" id="sync-retry" hidden>Retry sync</button><button type="button" id="voice-send" class="status voice-send" hidden>Send audio</button><div id="feedback" aria-live="polite">Oni can devour you. Be careful with important information.</div></div><audio id="voice-output" hidden></audio></footer>
 </main>
 <button type="button" id="drawer-backdrop" tabindex="-1" aria-label="Close panel" hidden></button>
 <section id="activity" aria-label="Task activity" hidden>
@@ -216,7 +216,6 @@
       </section>
       <section id="settings-interface" hidden>
         <h3>Interface &amp; responses</h3>
-        <label>Theme<select id="pref-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>
         <label>Chat font<select id="pref-font"><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="large">Large sans serif</option></select></label>
         <label>Motion<select id="pref-motion"><option value="system">Follow device</option><option value="reduce">Reduce motion</option></select></label>
         <label>Desktop sidebar at launch<select id="pref-sidebar"><option value="closed">Closed</option><option value="open">Open</option></select></label>

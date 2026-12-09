@@ -17,19 +17,17 @@ const prefs = stored.profiles ? stored : {
 delete prefs.key;
 for (const entry of Object.values(prefs.profiles)) delete entry.key;
 sessionStorage.setItem('zoro.prefs', JSON.stringify(prefs));
-const interfaceDefaults = {theme:'dark', font:'sans', motion:'system', sidebar:'closed', sound:'device', style:'', language:'', instructions:''};
+const interfaceDefaults = {font:'sans', motion:'system', sidebar:'closed', sound:'device', style:'', language:'', instructions:''};
 let interfacePrefs = {...interfaceDefaults, ...read(localStorage, 'oni.interface', {})};
-const lightDevice = matchMedia('(prefers-color-scheme: light)');
 function applyInterface() {
   const root = document.documentElement;
-  root.dataset.theme = interfacePrefs.theme === 'system' ? (lightDevice.matches ? 'light' : 'dark') : interfacePrefs.theme;
+  root.dataset.theme = 'dark';
   root.dataset.font = interfacePrefs.font;
   root.dataset.motion = interfacePrefs.motion;
 }
 function fillInterface(values) {
   for (const key of Object.keys(interfaceDefaults)) $('pref-' + key).value = values[key];
 }
-lightDevice.addEventListener('change', applyInterface);
 applyInterface();
 $('pref-reset').onclick = () => fillInterface(interfaceDefaults);
 const providerNames = { openai: 'OpenAI', ollama: 'Ollama', compatible: 'Compatible API' };
@@ -572,17 +570,19 @@ function updateStatus() {
   $('capability-search').textContent = server.integrations?.search ? 'Available when enabled in chat' : 'Not configured';
   $('capability-calendar').textContent = server.integrations?.calendar ? 'Configured · read-only' : 'Not configured';
   const inputEngine = server.speech?.transcribe ? 'English transcription runs on the Oni server.' : 'Transcription uses your browser.';
-  const outputEngine = server.speech?.voice ? ' Playback voice: ' + server.speech.voice + '.' : ' Playback uses your browser voice.';
+  const outputEngine = server.speech?.synthesize ? ' Playback uses the selected server voice.' : ' Playback uses your browser voice.';
   $('voice-engine').textContent = inputEngine + outputEngine;
   $('voice-file').disabled = !server.speech?.transcribe;
   $('web-search').hidden = !server.integrations?.search;
   $('sign-out').hidden = !server.account;
   $('profile-export').textContent = server.account ? 'Export account and workspace' : 'Export profile and chats';
-  for (const option of $('voice-choice').options) {
-    option.disabled = option.value === 'piper' ? Boolean(server.speech?.kokoro && !server.speech?.piper) : !server.speech?.kokoro;
-  }
-  if (server.speech?.kokoro && !server.speech?.piper && voiceOptions.voice === 'piper') voiceOptions.voice = 'af_heart';
-  $('voice-choice').value = server.speech?.kokoro ? voiceOptions.voice : 'piper';
+  const catalog = server.speech?.voices || [];
+  const choice = $('voice-choice');
+  choice.replaceChildren(...catalog.map(({id,label}) => new Option(label,id)));
+  if (!catalog.length) choice.add(new Option('Device default', 'device'));
+  choice.disabled = !catalog.length;
+  if (server.speech && !catalog.some(item => item.id === voiceOptions.voice)) voiceOptions.voice = choice.value;
+  choice.value = voiceOptions.voice;
   $('voice-speed').value = voiceOptions.speed ?? 1;
   $('voice-style').value = voiceOptions.style ?? (Number(voiceOptions.speed) === 1 ? 'natural' : 'custom');
   $('voice-sample').disabled = !server.speech?.synthesize;
@@ -848,7 +848,7 @@ async function readReplyStream(response, signal) {
       speaking = true;
       updateActivityStatus();
       streamingSpeech = window.zoroVoice.play(segments(),$('voice-output'),
-        ()=>announce('Press Play to hear Oni’s reply.'),voiceOptions).catch(()=>{
+        ()=>announce('Use Read aloud to retry playback.'),voiceOptions).catch(()=>{
         announce('Spoken playback is unavailable. You can read the reply in chat.');
       }).finally(()=>{
         speaking = false;
@@ -1158,7 +1158,7 @@ function speak(reply) {
     window.speechSynthesis.speak(utterance);
   }
   if (!server.speech?.synthesize) return browserSpeech();
-  window.zoroVoice.play(text, $('voice-output'), () => announce('Press Play to hear Oni’s reply.'), voiceOptions)
+  window.zoroVoice.play(text, $('voice-output'), () => announce('Use Read aloud to retry playback.'), voiceOptions)
     .then(stopSpeaking).catch(() => { if (turn === speechTurn) browserSpeech(); });
 }
 

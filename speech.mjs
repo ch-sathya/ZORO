@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { execFile } from 'node:child_process';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -15,11 +17,28 @@ const piperPython = process.env.ZORO_PIPER_PYTHON || 'python3';
 const piperCommand = piperPython.includes('/') ? resolve(piperPython) : piperPython;
 const voiceUrl = process.env.ZORO_VOICE_URL;
 const flite = process.env.ZORO_FLITE === '1';
+// Only server-installed model files are eligible for synthesis.
+const voiceDir = process.env.ONI_PIPER_DIR || (piperModel && dirname(piperModel));
+const models = new Map();
+if (voiceDir && existsSync(voiceDir)) {
+  for (const name of readdirSync(voiceDir).sort()) {
+    if (!/^[a-zA-Z0-9_-]{1,100}\.onnx$/.test(name)) continue;
+    const path = resolve(voiceDir, name);
+    if (existsSync(path + '.json')) models.set('piper:' + basename(name,'.onnx'), path);
+  }
+}
+const catalog = voiceUrl ? [{id:'af_heart',label:'Kokoro · Heart'}, {id:'am_michael',label:'Kokoro · Michael'}] : [];
+const defaultPiper = piperModel && existsSync(piperModel) && existsSync(piperModel + '.json') ? piperModel : null;
+if (defaultPiper) catalog.push({id:'piper', label:process.env.ZORO_PIPER_VOICE || 'Piper · ' + basename(defaultPiper,'.onnx')});
+for (const [id, path] of models) {
+  if (path !== defaultPiper) catalog.push({id,label:'Piper · ' + basename(path,'.onnx')});
+}
+if (flite) catalog.push({id:'flite',label:'Flite · SLT'});
 const speechEngines = Object.freeze({
   transcribe: Boolean(voiceUrl || binary && model),
-  synthesize: Boolean(voiceUrl || piperModel || flite),
+  synthesize: catalog.length > 0,
   kokoro: Boolean(voiceUrl),
-  piper: Boolean(piperModel),
+  piper: Boolean(defaultPiper || models.size), voices:catalog,
   voice: voiceUrl ? 'Kokoro' : piperModel ? (process.env.ZORO_PIPER_VOICE || 'Piper') : flite ? 'Flite' : null,
 });
 const formats = {
@@ -95,23 +114,26 @@ function voiceRequest(path, body, contentType, signal) {
 export async function synthesize(text, signal, options = {}) {
   if (!speechEngines.synthesize) throw new Error('Server speech playback is unavailable.');
   if (typeof text !== 'string' || !text.trim()) throw new Error('Provide text to read aloud.');
-  if (voiceUrl && options.voice !== 'piper') {
+  const selected = options.voice || catalog[0]?.id;
+  if (!catalog.some(item => item.id === selected)) throw new Error('Selected voice is unavailable.');
+  const selectedModel = selected === 'piper' ? defaultPiper : models.get(selected);
+  if (voiceUrl && ['af_heart','am_michael'].includes(selected)) {
     try {
       const voice = options.voice === 'am_michael' ? 'am_michael' : 'af_heart';
       const speed = Math.max(.75, Math.min(1.3,Number(options.speed) || 1));
       const result = await voiceRequest('/tts', JSON.stringify({text:text.slice(0,4500),voice,speed}), 'application/json', signal);
       return Buffer.from(await result.arrayBuffer());
     } catch (error) {
-      if (!piperModel && !flite || signal?.aborted) throw error;
+      throw error;
     }
   }
-  if (!piperModel && !flite) throw new Error('Piper fallback is not configured.');
+  if (!selectedModel && !flite) throw new Error('Piper fallback is not configured.');
   return withSpeechFiles(async directory => {
     await writeFile(join(directory, 'reply.txt'), text.slice(0, 4500).replace(/\0/g, ''), { mode: 0o600 });
     try {
-      if (piperModel) {
+      if (selectedModel) {
         await exec(piperCommand,
-          [piperScript, piperModel, 'reply.txt', 'reply.wav', String(Math.max(.75,Math.min(1.3,Number(options.speed) || 1)))],
+          [piperScript, selectedModel, 'reply.txt', 'reply.wav', String(Math.max(.75,Math.min(1.3,Number(options.speed) || 1)))],
           { cwd: directory, timeout: 30_000, signal });
       } else {
         await exec(ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',

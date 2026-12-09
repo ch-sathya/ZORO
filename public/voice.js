@@ -157,7 +157,7 @@ window.zoroVoice = (() => {
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(result.audio);
         output.src = url;
-        output.hidden = false;
+        output.hidden = !output.controls;
         next = fetchNext();
         await new Promise((resolve, reject) => {
           const ended = () => { clean(); resolve(); };
@@ -170,7 +170,7 @@ window.zoroVoice = (() => {
           output.addEventListener('ended', ended);
           output.addEventListener('error', error);
           controller.signal.addEventListener('abort', ended, { once: true });
-          output.play().catch(() => { if (!controller.signal.aborted) blocked(); });
+          output.play().catch(() => { if (!controller.signal.aborted) { blocked(); if (!output.controls) error(); } });
         });
         if (controller.signal.aborted) return;
       }

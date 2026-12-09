@@ -73,7 +73,7 @@ export async function saveState(kind, body) {
       profile: { name: str(input.profile?.name,60), workspace: str(input.profile?.workspace,80) },
       privacy: { history: input.privacy?.history !== false, memory: input.privacy?.memory !== false },
       interface: {
-        theme: ['light','system'].includes(input.interface?.theme) ? input.interface.theme : 'dark',
+        theme: 'dark',
         font: ['serif','large'].includes(input.interface?.font) ? input.interface.font : 'sans',
         sidebar: input.interface?.sidebar === 'open' ? 'open' : 'closed',
         sound: input.interface?.sound === 'silent' ? 'silent' : 'device',
@@ -86,7 +86,7 @@ export async function saveState(kind, body) {
       profiles: Object.fromEntries(['openai','ollama','compatible'].map(id => [id, {
         model: str(input.profiles?.[id]?.model,200), tools: input.profiles?.[id]?.tools === true,
       }])),
-      voice: ['af_heart','am_michael','piper'].includes(input.voice) ? input.voice : 'af_heart',
+      voice: /^(?:af_heart|am_michael|device|flite|piper(?::[a-zA-Z0-9_-]{1,100})?)$/.test(input.voice) ? input.voice : 'af_heart',
       style: ['natural', 'calm', 'brisk', 'custom'].includes(input.style) ? input.style : undefined,
       speed: Math.min(1.3, Math.max(.75, Number(input.speed) || 1)),
     };

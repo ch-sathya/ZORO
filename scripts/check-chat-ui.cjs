@@ -93,11 +93,11 @@ async function check() {
     });
     assert(footerVisible, 'Save settings must stay inside a short viewport');
     await button('Preferences').click();
-    await page.locator('#pref-theme').selectOption('light');
+    await page.locator('#pref-font').selectOption('large');
     await page.locator('#pref-instructions').fill('Answer briefly.');
     await button('Save settings').click();
     await page.reload();
-    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     await button('Edit message').click();
     await page.locator('#edit-message').fill('Say bye.');
     await button('Save and resend').click();
