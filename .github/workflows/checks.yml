@@ -125,7 +125,7 @@ jobs:
           ZORO_SESSION_SECRET: fixture-not-a-deployment-secret-123
           ZORO_ORIGIN: https://localhost
         run: |
-          docker compose --profile search pull ollama search
+          docker compose --profile search pull search
           bash scripts/scan-release-images.sh "$RUNNER_TEMP/zoro-security"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.smoke.outputs.built == 'true' }}

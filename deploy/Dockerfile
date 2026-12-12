@@ -13,7 +13,8 @@ COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY requirements-voice.txt ./
 RUN python3 -m venv /opt/piper \
-    && /opt/piper/bin/pip install --no-cache-dir --upgrade pip "setuptools==84.2.1" -r requirements-voice.txt
+    && /opt/piper/bin/pip install --no-cache-dir --upgrade pip "setuptools==84.2.1" -r requirements-voice.txt \
+    && /opt/piper/bin/python -m pip uninstall -y pip
 COPY --chown=1000:1000 account.mjs database.mjs events.mjs index-jobs.mjs integrations.mjs library.mjs \
     pdf.mjs providers.mjs server.mjs speech.mjs uploads.mjs worker.mjs workspace.mjs ./
 COPY --chown=1000:1000 public/*.html public/*.css public/*.js public/oni.svg ./public/

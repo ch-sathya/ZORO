@@ -1,9 +1,10 @@
 FROM ubuntu:24.04
 ENV PATH="/opt/voice/bin:${PATH}"
-RUN apt-get update && apt-get upgrade -y && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-venv ca-certificates espeak-ng libsndfile1 libgomp1 ca-certificates \
+RUN apt-get update && apt-get upgrade -y && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-venv ca-certificates espeak-ng libsndfile1 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/voice && pip install --no-cache-dir --upgrade pip setuptools==84.2.1 wheel==0.48.0 \
-    kokoro-onnx==0.4.9 faster-whisper==1.1.1 fastapi==0.165.2 uvicorn==0.56.0 soundfile==0.13.1 requests==2.34.2
+    kokoro-onnx==0.4.9 faster-whisper==1.1.1 av==16.0.1 fastapi==0.165.2 uvicorn==0.56.0 soundfile==0.13.1 requests==2.34.2 \
+    && python -m pip uninstall -y pip
 WORKDIR /voice
 COPY deploy/voice_service.py ./
 RUN mkdir /models && chown 1000:1000 /models

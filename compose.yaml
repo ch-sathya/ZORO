@@ -68,7 +68,10 @@ services:
       app:
         condition: service_healthy
   ollama:
-    image: ollama/ollama:0.40.21
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.ollama
+    image: zoro-ollama:0.40.21
     volumes:
       - ollama:/root/.ollama
     restart: unless-stopped
