@@ -1,11 +1,12 @@
-FROM python:3.11-slim
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends espeak-ng libsndfile1 ca-certificates \
+FROM ubuntu:24.04
+ENV PATH="/opt/voice/bin:${PATH}"
+RUN apt-get update && apt-get upgrade -y && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-venv ca-certificates espeak-ng libsndfile1 libgomp1 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir --upgrade setuptools==84.2.1 wheel==0.48.0 \
+RUN python3 -m venv /opt/voice && pip install --no-cache-dir --upgrade pip setuptools==84.2.1 wheel==0.48.0 \
     kokoro-onnx==0.4.9 faster-whisper==1.1.1 fastapi==0.165.2 uvicorn==0.56.0 soundfile==0.13.1 requests==2.34.2
 WORKDIR /voice
 COPY deploy/voice_service.py ./
-RUN useradd -M -U -u 1000 zoro-voice && mkdir /models && chown zoro-voice:zoro-voice /models
-USER zoro-voice
+RUN mkdir /models && chown 1000:1000 /models
+USER 1000:1000
 ENV HF_HOME=/models OMP_NUM_THREADS=2
 CMD ["uvicorn","voice_service:app","--host","0.0.0.0","--port","8080","--workers","1","--no-access-log"]

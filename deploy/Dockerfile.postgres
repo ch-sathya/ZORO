@@ -1,7 +1,17 @@
-FROM postgres:16-alpine
+FROM postgres:16-alpine AS postgres
 # Keep the entrypoint's privilege drop while using Alpine's maintained helper.
 RUN apk upgrade --no-cache \
     && apk add --no-cache su-exec \
     && rm -f /usr/local/bin/gosu \
     && ln -s /sbin/su-exec /usr/local/bin/gosu \
     && gosu postgres id -u
+
+# Ship only the upgraded filesystem so the retired Go helper is absent from every release layer.
+FROM scratch
+COPY --from=postgres / /
+ENV PG_MAJOR=16 PGDATA=/var/lib/postgresql/data LANG=en_US.utf8
+VOLUME /var/lib/postgresql/data
+ENTRYPOINT ["docker-entrypoint.sh"]
+STOPSIGNAL SIGINT
+EXPOSE 5432
+CMD ["postgres"]
