@@ -2,7 +2,9 @@
 
 The production setup uses PostgreSQL, a durable worker, Ollama, Kokoro ONNX and Whisper. All containers are private except a loopback web port. A separate owner sign-in protects the app and its API.
 
-**Release status.** The December 8, 2026 release run built the containers and passed the smoke tests. Its image vulnerability scan failed. Before a production rollout, run **Zoro checks** manually against the commit you plan to deploy and review the scan results. [Release check](https://github.com/ch-sathya/ZORO/actions/runs/48104966372)
+**Release status.** Commit `bc30e8b` passed the production API, Chrome, Compose, model inference, voice, backup and restore checks on December 12, 2026. The image and runtime scans reported zero high or critical findings. Repeat the manual **Zoro checks** workflow before rollout because base images and advisory data change. [Verified release run](https://github.com/ch-sathya/ZORO/actions/runs/48944041031)
+
+The Compose build updates the Ollama base image using `deploy/Dockerfile.ollama`. For upgrades, back up first, then run `docker compose build --pull --no-cache` and `docker compose up -d --wait` to refresh the installed system packages and recreate changed services. Existing model and database volumes are reused.
 
 ## Start a private server
 
